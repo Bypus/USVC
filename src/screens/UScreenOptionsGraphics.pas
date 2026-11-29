@@ -53,8 +53,16 @@ type
 
       OldWindowMode:       integer;
 
+      // resolutions shown in the resolution slide: only those matching the
+      // selected aspect ratio. ResolutionMap maps them to indices in
+      // IResolution / IResolutionFullScreen.
+      ResolutionChoices:   array of UTF8String;
+      ResolutionMap:       array of integer;
+      ResolutionChoice:    integer;
+
       procedure UpdateWindowMode;
-      procedure UpdateResolution;
+      procedure UpdateResolution(PickMatching: boolean = false);
+      procedure ApplyResolutionChoice;
 
     public
       constructor Create; override;
@@ -73,6 +81,8 @@ const
 implementation
 
 uses
+  Math,
+  UCommon,
   UGraphic,
   UHelp,
   ULanguage,
@@ -84,6 +94,7 @@ type
   InteractionID = (
     iFullscreenSlide,
     iResolutionSlide,
+    iAspectRatioSlide,
     iDepthSlide,
     iVisualizerSlide,
     iOscilloscopeSlide,
@@ -112,6 +123,11 @@ begin
         begin
           Ini.Save;
           AudioPlayback.PlaySound(SoundLib.Back);
+
+          // apply like the back button, so a changed aspect ratio/resolution takes effect now
+          if OldWindowMode <> Ini.FullScreen then UGraphic.UpdateVideoMode()
+          else UGraphic.UpdateResolution();
+
           FadeTo(@ScreenOptions);
         end;
       SDLK_TAB:
@@ -143,10 +159,10 @@ begin
             InteractInc;
           end;
 
-          if (Interaction = SelectWindowMode) then
-          begin
-            UpdateResolution;
-          end;
+          if (Interaction = SelectWindowMode) or (SelInteraction = ord(iAspectRatioSlide)) then
+            UpdateResolution(true) // propose a resolution matching the aspect ratio
+          else if (SelInteraction = ord(iResolutionSlide)) then
+            ApplyResolutionChoice;
 
         end;
       SDLK_LEFT:
@@ -157,10 +173,10 @@ begin
             InteractDec;
           end;
 
-          if (Interaction = SelectWindowMode) then
-          begin
-            UpdateResolution;
-          end;
+          if (Interaction = SelectWindowMode) or (SelInteraction = ord(iAspectRatioSlide)) then
+            UpdateResolution(true) // propose a resolution matching the aspect ratio
+          else if (SelInteraction = ord(iResolutionSlide)) then
+            ApplyResolutionChoice;
         end;
     end;
   end;
@@ -196,6 +212,8 @@ procedure TScreenOptionsGraphics.OnHide;
 begin
   inherited;
   Ini.ClearCustomResolutions();
+  // apply a changed aspect ratio (recomputes the visible area and projection)
+  CalculateScreenMetrics;
 end;
 
 procedure TScreenOptionsGraphics.OnWindowResized;
@@ -216,16 +234,106 @@ begin
   OldWindowMode := integer(Ini.FullScreen);
 end;
 
-procedure TScreenOptionsGraphics.UpdateResolution;
+function MatchesAspectRatio(const Res: UTF8String; AspectRatio: integer): boolean;
+var
+  W, H: integer;
+  Target: real;
 begin
-
-  if Ini.Fullscreen = 2 then
-    UpdateSelectSlideOptions(SelectResolution, IResolutionEmpty, ResolutionEmpty)
-  else if Ini.Fullscreen = 1 then
-    UpdateSelectSlideOptions(SelectResolution, IResolutionFullScreen, Ini.ResolutionFullscreen)
+  Result := false;
+  if not ParseResolutionString(Res, W, H) or (H <= 0) then
+    Exit;
+  if AspectRatio = 1 then
+    Target := 4 / 3
   else
-    UpdateSelectSlideOptions(SelectResolution, IResolution, Ini.Resolution);
+    Target := 16 / 9;
+  Result := Abs(W / H - Target) < 0.02;
+end;
 
+{ Fills the resolution slide with the resolutions matching the selected aspect
+  ratio. With PickMatching, a current resolution that doesn't match is
+  replaced by the largest matching one that isn't bigger than it (so the
+  picture isn't stretched); otherwise it's kept in the list as is. }
+procedure TScreenOptionsGraphics.UpdateResolution(PickMatching: boolean);
+var
+  Source: TUTF8StringDynArray;
+  Current, I, W, H, CurW, CurH: integer;
+  Best, BestArea, Smallest, SmallestArea: integer;
+begin
+  if Ini.Fullscreen = 2 then
+  begin
+    // borderless fullscreen always uses the desktop resolution
+    SetLength(ResolutionMap, 0);
+    UpdateSelectSlideOptions(SelectResolution, IResolutionEmpty, ResolutionEmpty);
+    Exit;
+  end;
+
+  if Ini.Fullscreen = 1 then
+  begin
+    Source := IResolutionFullScreen;
+    Current := Ini.ResolutionFullscreen;
+  end
+  else
+  begin
+    Source := IResolution;
+    Current := Ini.Resolution;
+  end;
+
+  if PickMatching and InRange(Current, 0, High(Source)) and
+     not MatchesAspectRatio(Source[Current], Ini.AspectRatio) and
+     ParseResolutionString(Source[Current], CurW, CurH) then
+  begin
+    Best := -1;
+    BestArea := -1;
+    Smallest := -1;
+    SmallestArea := MaxInt;
+    for I := 0 to High(Source) do
+      if MatchesAspectRatio(Source[I], Ini.AspectRatio) and ParseResolutionString(Source[I], W, H) then
+      begin
+        if W * H < SmallestArea then
+        begin
+          Smallest := I;
+          SmallestArea := W * H;
+        end;
+        // largest matching resolution that fits into the current one
+        if (W <= CurW) and (H <= CurH) and (W * H > BestArea) then
+        begin
+          Best := I;
+          BestArea := W * H;
+        end;
+      end;
+    if Best < 0 then
+      Best := Smallest;
+    if Best >= 0 then
+      Current := Best;
+  end;
+
+  SetLength(ResolutionChoices, 0);
+  SetLength(ResolutionMap, 0);
+  ResolutionChoice := 0;
+  for I := 0 to High(Source) do
+    if (I = Current) or MatchesAspectRatio(Source[I], Ini.AspectRatio) then
+    begin
+      if I = Current then
+        ResolutionChoice := Length(ResolutionMap);
+      SetLength(ResolutionChoices, Length(ResolutionChoices) + 1);
+      ResolutionChoices[High(ResolutionChoices)] := Source[I];
+      SetLength(ResolutionMap, Length(ResolutionMap) + 1);
+      ResolutionMap[High(ResolutionMap)] := I;
+    end;
+
+  UpdateSelectSlideOptions(SelectResolution, ResolutionChoices, ResolutionChoice);
+  ApplyResolutionChoice;
+end;
+
+// stores the resolution picked in the slide into the ini settings
+procedure TScreenOptionsGraphics.ApplyResolutionChoice;
+begin
+  if not InRange(ResolutionChoice, 0, High(ResolutionMap)) then
+    Exit;
+  if Ini.Fullscreen = 1 then
+    Ini.ResolutionFullscreen := ResolutionMap[ResolutionChoice]
+  else if Ini.Fullscreen = 0 then
+    Ini.Resolution := ResolutionMap[ResolutionChoice];
 end;
 
 procedure TScreenOptionsGraphics.LoadWidgets;
@@ -233,6 +341,7 @@ begin
   // when editing this, also update the InteractionID enum declaration
   SelectWindowMode := AddSelectSlide('SING_OPTIONS_GRAPHICS_FULLSCREEN', Ini.Fullscreen, IFullScreenTranslated);
   SelectResolution := AddSelectSlide('SING_OPTIONS_GRAPHICS_RESOLUTION', Ini.Resolution, IResolution);
+  AddSelectSlide('SING_OPTIONS_GRAPHICS_ASPECT_RATIO', Ini.AspectRatio, IAspectRatio);
   AddSelectSlide('SING_OPTIONS_GRAPHICS_DEPTH', Ini.Depth, IDepth);
   AddSelectSlide('SING_OPTIONS_GRAPHICS_VISUALIZER', Ini.VisualizerOption, IVisualizerTranslated);
   AddSelectSlide('SING_OPTIONS_GRAPHICS_OSCILLOSCOPE', Ini.Oscilloscope, IOscilloscopeTranslated);

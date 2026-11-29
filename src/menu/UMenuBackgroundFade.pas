@@ -125,9 +125,9 @@ begin
 
     with Tex do
     begin
-      X := 0;
+      X := RenderLeft;
       Y := 0;
-      W := RenderW;
+      W := RenderVisibleW;
       H := RenderH;
       ColR := Color.R;
       ColG := Color.G;
@@ -141,7 +141,7 @@ begin
     if (ScreenAct = 1) then //Clear just once when in dual screen mode
       Renderer.ClearFrameBuffer(CLEAR_DEPTH);
       
-    Renderer.DrawQuad(0, 0, 0, RenderW, RenderH, Color.R, Color.G, Color.B, Progress);
+    Renderer.DrawQuad(RenderLeft, 0, 0, RenderVisibleW, RenderH, Color.R, Color.G, Color.B, Progress);
   end;  
 end;
 

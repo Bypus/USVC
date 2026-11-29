@@ -94,9 +94,9 @@ begin
 
   with Tex do
   begin
-    X := 0;
+    X := RenderLeft;
     Y := 0;
-    W := RenderW;
+    W := RenderVisibleW;
     H := RenderH;
     ColR := Color.R;
     ColG := Color.G;

@@ -1819,10 +1819,8 @@ end;
 
 procedure TScreenPopupHelp.ConvertMouseToRenderCoords(X, Y: integer; out RenderX, RenderY: integer);
 begin
-  RenderX := Round((X / (ScreenW / Screens)) * RenderW);
-  if (RenderX > RenderW) then
-    RenderX := RenderX - RenderW;
-  RenderY := Round((Y / ScreenH) * RenderH);
+  RenderX := ScreenToRenderX(X);
+  RenderY := ScreenToRenderY(Y);
 end;
 
 function TScreenPopupHelp.VolumeSliderAtPosition(X, Y: integer): integer;
@@ -2143,11 +2141,7 @@ begin
 
   //Background:
   Renderer.DrawQuad(Rect.Left - 5, Rect.Top - 5, 0, Rect.Right + abs - Rect.Left + 5, Rect.Bottom - Rect.top + 10, 0.2, 0.2, 0.2, 0.8);
-  Renderer.SetScissorRect(Rect.left-1, ScreenH-Rect.bottom-1, Rect.right-Rect.left+2, Rect.bottom-Rect.top+2);
-  Renderer.SetScissorRect(round((Rect.left-1)*(ScreenWPerScreen)/RenderW+(ScreenWPerScreen)*(ScreenAct-1)),
-    round((RenderH-Rect.bottom-1)*ScreenH/RenderH),
-    round((Rect.right-Rect.left+2)*(ScreenWPerScreen)/RenderW),
-    round((Rect.bottom-Rect.top+2)*ScreenH/RenderH));
+  SetRenderScissorRect(Rect.left-1, Rect.top-1, Rect.right-Rect.left+2, Rect.bottom-Rect.top+2, ScreenAct);
   Renderer.ScissorTest := true;
   DrawTable();
   Renderer.ScissorTest := false;

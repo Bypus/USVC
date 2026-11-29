@@ -1030,12 +1030,15 @@ begin
       Interactions[High(Interactions)].Typ := iBCollectionChild;
       Button[Result].Visible := false;
 
-      for BT := 0 to BTLen-1 do
-        Button[Result].Text[BT].Alpha := 0;
-
       Button[Result].Parent := ThemeButton.Parent;
+      // a fading collection fades its children (texture and texts) in itself;
+      // without fading they are only shown/hidden, so they must stay opaque
       if (ButtonCollection[ThemeButton.Parent-1].Fade) then
+      begin
         Button[Result].Texture.Alpha := 0;
+        for BT := 0 to BTLen-1 do
+          Button[Result].Text[BT].Alpha := 0;
+      end;
     end;
   end;
 end;
@@ -1858,10 +1861,8 @@ begin
   end;
 
   // transfer mousecords to the 800x600 raster we use to draw
-  X := Round((X / (ScreenW / Screens)) * RenderW);
-  if (X > RenderW) then
-    X := X - RenderW;
-  Y := Round((Y / ScreenH) * RenderH);
+  X := ScreenToRenderX(X);
+  Y := ScreenToRenderY(Y);
 
   // allways go to next screen if we don't have any interactions
   if Length(Interactions) = 0 then
@@ -2203,12 +2204,7 @@ begin
       Button[J].Draw;
   end;
 
-  Renderer.SetScissorRect(
-    Round(ScrollArea.X * ((ScreenW/RenderW) / Screens) + ((ScreenAct - 1) * (ScreenW / 2))),
-    Round((RenderH - (ScrollArea.Y + ScrollArea.H))*(ScreenH/RenderH)),
-    Round(ScrollArea.W*ScreenW/RenderW),
-    Round(ScrollArea.H*ScreenH/RenderH)
-  );
+  SetRenderScissorRect(ScrollArea.X, ScrollArea.Y, ScrollArea.W, ScrollArea.H, ScreenAct);
   Renderer.ScissorTest := true;
   for J := 0 to High(Widgets) do
     Widgets[J].Draw;

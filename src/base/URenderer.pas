@@ -588,8 +588,8 @@ begin
   HalfLineThicknessPixelH := 0.5 * LineThicknessPixelH;
 
   // Snap vectices to nearest window (pixel) coordinates to prevent quantization artifacts
-  X1 := Round((X1 - HalfLineThicknessPixelW) * VertexW) * PixelW;
-  X2 := Round((X2 - HalfLineThicknessPixelW) * VertexW) * PixelW;
+  X1 := SnapRenderX(X1 - HalfLineThicknessPixelW);
+  X2 := SnapRenderX(X2 - HalfLineThicknessPixelW);
   Y1 := Round((Y1 - HalfLineThicknessPixelH) * VertexH) * PixelH;
   Y2 := Round((Y2 - HalfLineThicknessPixelH) * VertexH) * PixelH;
 

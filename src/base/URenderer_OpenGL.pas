@@ -1237,7 +1237,7 @@ begin
     else if (SameValue(LineList[I].X1, LineList[I].X2, 0.001)) then
     begin
       // Snap vertex to nearest window pixel to prevent quantization artifacts
-      X1 := Round((LineList[I].X1 - HalfLineThicknessW) * VertexW) * PixelW;
+      X1 := SnapRenderX(LineList[I].X1 - HalfLineThicknessW);
       X2 := X1 + LineThicknessW;
 
       // Top right
@@ -1261,8 +1261,8 @@ begin
     else
     begin
       // Snap vertices to nearest window pixel to prevent quantization artifacts
-      X1 := Round(LineList[I].X1 * VertexW) * PixelW;
-      X2 := Round(LineList[I].X2 * VertexW) * PixelW;
+      X1 := SnapRenderX(LineList[I].X1);
+      X2 := SnapRenderX(LineList[I].X2);
       Y1 := Round(LineList[I].Y1 * VertexH) * PixelH;
       Y2 := Round(LineList[I].Y2 * VertexH) * PixelH;
 
@@ -1688,24 +1688,23 @@ var
   WindowBoundary: integer; // X converted to window coordinate
   NewX: single; // Recaculated vertex from window coordinate
 begin
-  WindowBoundary := Round(X * VertexW);
-  NewX := (WindowBoundary * PixelW);
-  if (ScreenAct = 2) then
-    WindowBoundary := WindowBoundary + ScreenWPerScreen;
+  // boundary in pixels relative to the current viewport (the view of the active screen)
+  WindowBoundary := Round(RenderToPixelX(X));
+  NewX := WindowBoundary * PixelW + RenderLeft;
 
   // Partial update of the projection matrix based on the values that are actually changing
   // see SetOrthographicProjection() function for equations
   if (Direction = cdLeft) then
   begin
-    ProjectionMatrix.data[0,0] := 2 / (RenderW - NewX);
-    ProjectionMatrix.data[0,3] := -1 * ((RenderW + NewX) / (RenderW - NewX));
-    glViewport(WindowBoundary, ViewPortArray[1], (ScreenAct * ScreenWPerScreen) - WindowBoundary, ViewPortArray[3]);
+    ProjectionMatrix.data[0,0] := 2 / (RenderRight - NewX);
+    ProjectionMatrix.data[0,3] := -1 * ((RenderRight + NewX) / (RenderRight - NewX));
+    glViewport(ViewPortArray[0] + WindowBoundary, ViewPortArray[1], ViewPortArray[2] - WindowBoundary, ViewPortArray[3]);
   end
   else
   begin
-    ProjectionMatrix.data[0,0] := 2 / NewX;
-    ProjectionMatrix.data[0,3] := -1;
-    glViewPort((ScreenAct - 1) * ScreenWPerScreen, ViewPortArray[1], WindowBoundary - (ScreenAct - 1) * ScreenWPerScreen, ViewPortArray[3]);
+    ProjectionMatrix.data[0,0] := 2 / (NewX - RenderLeft);
+    ProjectionMatrix.data[0,3] := -1 * ((NewX + RenderLeft) / (NewX - RenderLeft));
+    glViewPort(ViewPortArray[0], ViewPortArray[1], WindowBoundary, ViewPortArray[3]);
   end;
   UpdateTransformText := true;
   {$IFDEF DEBUG_MODE}

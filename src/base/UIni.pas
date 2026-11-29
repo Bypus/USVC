@@ -173,6 +173,7 @@ type
       //Spectrum:       integer;
       //Spectrograph:   integer;
       MovieSize:      integer;
+      AspectRatio:    integer; // index in IAspectRatio: 0 = 16:9 (default), 1 = 4:3
       VideoPreview:   integer;
       VideoEnabled:   integer;
       PreferredCodecNames: string;
@@ -383,6 +384,7 @@ const
   ISpectrum:         array[0..1] of UTF8String  = ('Off', 'On');
   ISpectrograph:     array[0..1] of UTF8String  = ('Off', 'On');
   IMovieSize:        array[0..2] of UTF8String  = ('Half', 'Full [Vid]', 'Full [BG+Vid]');
+  IAspectRatio:      array[0..1] of UTF8String  = ('16:9', '4:3');
   IVideoPreview:     array[0..1] of UTF8String  = ('Off', 'On');
   IVideoEnabled:     array[0..1] of UTF8String  = ('Off', 'On');
 
@@ -1623,6 +1625,9 @@ begin
   // MovieSize
   MovieSize := ReadArrayIndex(IMovieSize, IniFile, 'Graphics', 'MovieSize', 2);
 
+  // AspectRatio
+  AspectRatio := ReadArrayIndex(IAspectRatio, IniFile, 'Graphics', 'AspectRatio', 0);
+
   // VideoPreview
   VideoPreview := ReadArrayIndex(IVideoPreview, IniFile, 'Graphics', 'VideoPreview', 1);
 
@@ -1951,6 +1956,9 @@ begin
 
     // Movie Size
     IniFile.WriteString('Graphics', 'MovieSize', IMovieSize[MovieSize]);
+
+    // Aspect Ratio
+    IniFile.WriteString('Graphics', 'AspectRatio', IAspectRatio[AspectRatio]);
 
     // VideoPreview
     IniFile.WriteString('Graphics', 'VideoPreview', IVideoPreview[VideoPreview]);

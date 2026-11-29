@@ -1534,10 +1534,8 @@ function TScreenSong.ParseMouse(MouseButton: integer; BtnDown: boolean; X, Y: in
 begin
 
   // transfer mousecords to the 800x600 raster we use to draw
-  X := Round((X / (ScreenW / Screens)) * RenderW);
-  if (X > RenderW) then
-    X := X - RenderW;
-  Y := Round((Y / ScreenH) * RenderH);
+  X := ScreenToRenderX(X);
+  Y := ScreenToRenderY(Y);
 
   if (ScreenSongMenu.Visible) then
   begin
@@ -2509,9 +2507,8 @@ begin
   VS := CatSongs.VisibleSongs();
 
   //calculate Auto-Width-Correction
-  AutoWidthCorrection:= (UGraphic.RenderH/UGraphic.ScreenH)*(UGraphic.ScreenW/UGraphic.RenderW); //ToDo basisbit: width for 2-screen-setup
-  if Screens > 1 then
-   AutoWidthCorrection:= AutoWidthCorrection / 2;
+  // compensates the horizontal stretching of the render grid so covers stay square
+  AutoWidthCorrection:= (UGraphic.RenderH/UGraphic.ViewH)*(UGraphic.ViewW/UGraphic.RenderVisibleW);
   //LoadCover(Interaction);
   // Update positions of all buttons
   for B := 0 to High(Button) do

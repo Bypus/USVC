@@ -63,11 +63,11 @@ end;
 
 procedure   TMenuBackgroundColor.Draw;
 begin
-  if (ScreenAct = 1) then
-  begin //just clear once, even when using two screens
-    Renderer.SetClearColor(Color.R, Color.G, Color.B, 0);
-    Renderer.ClearFrameBuffer(CLEAR_DEPTH or CLEAR_COLOR);
-  end;
+  if (ScreenAct = 1) then //just clear once, even when using two screens
+    Renderer.ClearFrameBuffer(CLEAR_DEPTH);
+
+  // fill only the view, so the black bars around it stay black
+  Renderer.DrawQuad(RenderLeft, 0, 0, RenderVisibleW, RenderH, Color.R, Color.G, Color.B, 1);
 end;
 
 end.

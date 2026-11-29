@@ -130,6 +130,21 @@ var
   PixelH: single; // Height of a screen pixel on the 800x600 grid
   VertexW: single; // Width of an 800x600 vertex unit in screen pixels
   VertexH: single; // Height of an 800x600 vertex unit in screen pixels
+
+  // Horizontally visible part of the 800x600 grid. Layouts (themes, screens)
+  // still use 0..RenderW, which stays centered. In 16:9 mode the visible area
+  // is widened on both sides (RenderLeft < 0, RenderRight > RenderW) instead of
+  // stretching the 4:3 grid. Full-screen elements (backgrounds, fades, videos)
+  // must cover RenderLeft..RenderRight.
+  RenderLeft:     single;
+  RenderRight:    single;
+  RenderVisibleW: single;
+
+  // Pixel rectangle (inside each screen) the game is drawn into. It has the
+  // aspect of the visible area; the rest of the window shows black bars.
+  ViewX, ViewW, ViewH: integer;
+  ViewTop:    integer; // offset from the top of the window
+  ViewY:      integer; // offset from the bottom (OpenGL window coordinates)
   LastX, LastY:    integer;
   LastW, LastH:    integer;
   HasValidPosition:     boolean;
@@ -319,6 +334,14 @@ function HasWindowState(Flag: integer): boolean;
 procedure OnWindowMoved(x,y: integer);
 procedure OnWindowResized(w,h: integer);
 procedure CalculateScreenMetrics();
+
+// conversions between the render grid and window pixels (of the current screen)
+function RenderToPixelX(X: single): single;
+function SnapRenderX(X: single): single;
+function ScreenToRenderX(X: integer): integer;
+function ScreenToRenderY(Y: integer): integer;
+// scissor rectangle given in render coordinates, for screen ScreenIndex (1-based)
+procedure SetRenderScissorRect(X, Y, W, H: single; ScreenIndex: integer);
 
 
 implementation
@@ -554,7 +577,7 @@ begin
   InitRenderer;
   Renderer.Blend := true;
   Renderer.DepthTest := true;
-  Renderer.SetOrthographicProjection(0, RenderW, RenderH, 0, -1, 100);
+  Renderer.SetOrthographicProjection(RenderLeft, RenderRight, RenderH, 0, -1, 100);
   Renderer.VSync := true;
 
   // Borderless fullscreen and windows were started with SDL_WINDOW_HIDDEN flag to avoid flickers during OpenGL
@@ -978,11 +1001,76 @@ end;
 
 procedure CalculateScreenMetrics();
 begin
+  if Ini.AspectRatio = 1 then
+    RenderVisibleW := RenderW               // 4:3: the original 800x600 grid
+  else
+    RenderVisibleW := RenderH * 16 / 9;     // 16:9: grid widened on both sides
+  RenderLeft := (RenderW - RenderVisibleW) / 2;
+  RenderRight := RenderLeft + RenderVisibleW;
+
   ScreenWPerScreen := ScreenW div Screens;
-  PixelW := RenderW / ScreenWPerScreen;
-  PixelH := RenderH / ScreenH;
-  VertexW := ScreenWPerScreen / RenderW;
-  VertexH := ScreenH / RenderH;
+
+  // fit the visible area into each screen, keeping its aspect (black bars)
+  if (ScreenH > 0) and (ScreenWPerScreen / ScreenH > RenderVisibleW / RenderH) then
+  begin
+    ViewH := ScreenH;
+    ViewW := Round(ScreenH * RenderVisibleW / RenderH);
+  end
+  else
+  begin
+    ViewW := ScreenWPerScreen;
+    ViewH := Round(ScreenWPerScreen * RenderH / RenderVisibleW);
+  end;
+  ViewW := Max(ViewW, 1);
+  ViewH := Max(ViewH, 1);
+  ViewX := (ScreenWPerScreen - ViewW) div 2;
+  ViewTop := (ScreenH - ViewH) div 2;
+  ViewY := ScreenH - ViewTop - ViewH;
+
+  PixelW := RenderVisibleW / ViewW;
+  PixelH := RenderH / ViewH;
+  VertexW := ViewW / RenderVisibleW;
+  VertexH := ViewH / RenderH;
+
+  if Assigned(Renderer) then
+    Renderer.SetOrthographicProjection(RenderLeft, RenderRight, RenderH, 0, -1, 100);
+end;
+
+// render X -> pixels from the left edge of the view (not of the window)
+function RenderToPixelX(X: single): single;
+begin
+  Result := (X - RenderLeft) * VertexW;
+end;
+
+// snaps a render X coordinate to the nearest window pixel boundary
+function SnapRenderX(X: single): single;
+begin
+  Result := Round((X - RenderLeft) * VertexW) * PixelW + RenderLeft;
+end;
+
+// converts a window X coordinate (e.g. mouse) to the render grid of its screen
+function ScreenToRenderX(X: integer): integer;
+var
+  PerScreen: real;
+  XInScreen: real;
+begin
+  PerScreen := ScreenW / Screens;
+  XInScreen := X - Floor(X / PerScreen) * PerScreen;
+  Result := Round(RenderLeft + (XInScreen - ViewX) * PixelW);
+end;
+
+function ScreenToRenderY(Y: integer): integer;
+begin
+  Result := Round((Y - ViewTop) * PixelH);
+end;
+
+procedure SetRenderScissorRect(X, Y, W, H: single; ScreenIndex: integer);
+begin
+  Renderer.SetScissorRect(
+    Round(RenderToPixelX(X)) + ViewX + (ScreenIndex - 1) * ScreenWPerScreen,
+    Round((RenderH - (Y + H)) * VertexH) + ViewY,
+    Max(0, Round(W * VertexW)),
+    Max(0, Round(H * VertexH)));
 end;
 
 procedure LoadLoadingScreen;

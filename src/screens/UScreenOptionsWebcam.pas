@@ -322,9 +322,9 @@ begin
   begin
     with Webcam.TextureCam do
     begin
-      X := 0;
+      X := RenderLeft;
       Y := 0;
-      W := RenderW;
+      W := RenderVisibleW;
       H := RenderH;
     end;
     Renderer.DrawTexture(Webcam.TextureCam);

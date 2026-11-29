@@ -479,8 +479,8 @@ begin
   Result := inherited ParseMouse(MouseButton, BtnDown, X, Y);
 
   // transfer mousecords to the 800x600 raster we use to draw
-  X := Min(RenderW, Round((X / (ScreenW / Screens)) * RenderW));
-  Y := Round((Y / ScreenH) * RenderH);
+  X := Min(RenderW, ScreenToRenderX(X));
+  Y := ScreenToRenderY(Y);
 
   if BtnDown and (MouseButton = SDL_BUTTON_LEFT) then
   begin

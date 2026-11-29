@@ -302,8 +302,8 @@ procedure TDisplay.InitFadeTextures();
 var
   i: integer;
 begin
-  TexW := ScreenWPerScreen;
-  TexH := ScreenH;
+  TexW := ViewW;
+  TexH := ViewH;
   for i := 0 to 1 do
     FadeTex[i] := Renderer.CreateTexture(nil, PATH_NONE, TexW, TexH, TEXTURE_TYPE_PLAIN);
 end;
@@ -318,10 +318,14 @@ var
 begin
   Result := true;
 
+  // black bars around the view (glClear ignores the viewport)
+  Renderer.SetClearColor(0, 0, 0, 1);
+  Renderer.ClearFrameBuffer(CLEAR_COLOR or CLEAR_DEPTH);
+
   for S := 1 to Screens do
   begin
     ScreenAct := S;
-    Renderer.SetViewPort((S-1) * ScreenWPerScreen, 0, ScreenWPerScreen, ScreenH);
+    Renderer.SetViewPort((S-1) * ScreenWPerScreen + ViewX, ViewY, ViewW, ViewH);
 
     // popup check was successful... move on
     if CheckOK then
@@ -391,8 +395,8 @@ begin
           // older errors in previous OpenGL calls.
           Renderer.GetError();
 
-          FadeCopyW := ScreenWPerScreen;
-          FadeCopyH := ScreenH;
+          FadeCopyW := ViewW;
+          FadeCopyH := ViewH;
 
           // it is possible that our fade textures are too small after a window
           // resize. In that case resize the fade texture to fit the requirements.
@@ -404,7 +408,7 @@ begin
           end;
 
           // copy screen to texture
-          FadeTex[S-1].CopyFrameBuffer((S-1) * ScreenWPerScreen, 0, FadeCopyW, FadeCopyH);
+          FadeTex[S-1].CopyFrameBuffer((S-1) * ScreenWPerScreen + ViewX, ViewY, FadeCopyW, FadeCopyH);
 
           if (Renderer.Error) then
           begin
@@ -445,13 +449,13 @@ begin
 
         if (FadeStateSquare < 1) then
         begin
-          FadeW := (ScreenWPerScreen)/TexW;
-          FadeH := ScreenH/TexH;
+          FadeW := ViewW/TexW;
+          FadeH := ViewH/TexH;
           with FadeTex[S-1] do
           begin
-            X := 0;
+            X := RenderLeft;
             Y := 0;
-            W := RenderW;
+            W := RenderVisibleW;
             H := RenderH;
             Alpha := 1 - FadeStateSquare;
             TexX1 := (0+FadeStateSquare/2)*FadeW;
@@ -592,7 +596,7 @@ var
   DrawX: double;
   Texture: TTexture;
 begin
-  if (Ini.Mouse = 2) and ((Screens = 1) or ((ScreenAct - 1) = (Round(Cursor_X+16) div RenderW))) then
+  if (Ini.Mouse = 2) and ((Screens = 1) or ((ScreenAct - 1) = Floor((Cursor_X+16) / RenderVisibleW))) then
   begin // draw software cursor
     Ticks := SDL_GetTicks;
 
@@ -633,9 +637,7 @@ begin
 
     if (Alpha > 0) and (not Cursor_HiddenByScreen) then
     begin
-      DrawX := Cursor_X;
-      if (ScreenAct = 2) then
-        DrawX := DrawX - RenderW;
+      DrawX := RenderLeft + Cursor_X - (ScreenAct - 1) * RenderVisibleW;
       if (Cursor_Pressed) and (Tex_Cursor_Pressed <> nil) then
         Texture := Tex_Cursor_Pressed
       else

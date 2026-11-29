@@ -1006,7 +1006,7 @@ var
 begin
   t := frac(timeDiff);
 
-  h := 300*t*ScreenH/RenderH;
+  h := 300*t*ViewH/RenderH;
   SetFontFamily(0);
   SetFontStyle(ftBoldHighRes);
   SetFontItalic(false);

@@ -315,11 +315,12 @@ begin
   fCurrentVideo.GetScreenPosition(X, Y, Z);
   SetLength(QuadList, 4);
 
+  // bars cover the visible area around the (centered) video
   // Upper
-  X1 := 0;
+  X1 := RenderLeft;
   Y1 := 0;
   H := Y + 1;
-  W := 800;
+  W := RenderVisibleW;
 
   QuadList[0].X := X1;
   QuadList[0].Y := Y1;
@@ -333,10 +334,10 @@ begin
   QuadList[0].Gradient := gdNone;
 
   // Bottom
-  X1 := 0;
-  Y1 := 600;
+  X1 := RenderLeft;
+  Y1 := RenderH - (Y + 1);
   H := Y + 1;
-  W := 800;
+  W := RenderVisibleW;
 
   QuadList[1].X := X1;
   QuadList[1].Y := Y1;
@@ -350,10 +351,10 @@ begin
   QuadList[1].Gradient := gdNone;
 
   // Left
-  X1 := 0;
+  X1 := RenderLeft;
   Y1 := 0;
-  H := 600;
-  W := X + 1;
+  H := RenderH;
+  W := X - RenderLeft + 1;
 
   QuadList[2].X := X1;
   QuadList[2].Y := Y1;
@@ -367,10 +368,10 @@ begin
   QuadList[2].Gradient := gdNone;
 
   // Right
-  X1 := 800;
+  X1 := RenderRight - (X - RenderLeft + 1);
   Y1 := 0;
-  H := 600;
-  W := X + 1;
+  H := RenderH;
+  W := X - RenderLeft + 1;
 
   QuadList[3].X := X1;
   QuadList[3].Y := Y1;
@@ -738,10 +739,8 @@ begin
     Max := High(JukeboxVisibleSongs);
 
   // transfer mousecords to the 800x600 raster we use to draw
-  X := Round((X / (ScreenW / Screens)) * RenderW);
-  if (X > RenderW) then
-    X := X - RenderW;
-  Y := Round((Y / ScreenH) * RenderH);
+  X := ScreenToRenderX(X);
+  Y := ScreenToRenderY(Y);
 
   if (SongListVisible) then
   begin

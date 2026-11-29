@@ -149,10 +149,8 @@ begin
   SetTextInput(Button[PlayerName].Selected);
 
   // transfer mousecords to the 800x600 raster we use to draw
-  X := Round((X / (ScreenW / Screens)) * RenderW);
-  if (X > RenderW) then
-    X := X - RenderW;
-  Y := Round((Y / ScreenH) * RenderH);
+  X := ScreenToRenderX(X);
+  Y := ScreenToRenderY(Y);
 
   if (BtnDown) then
   begin

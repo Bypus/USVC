@@ -125,11 +125,11 @@ begin
   begin
     with Webcam.TextureCam do
     begin
-      X := 0;
+      X := RenderLeft;
       Y := 0;
       Z := 0;
-      W := RenderW;
-      H := renderH;
+      W := RenderVisibleW;
+      H := RenderH;
     end;
     Renderer.DrawTexture(Webcam.TextureCam);
 
@@ -163,8 +163,8 @@ begin
       (* half screen + gradient *)
       Rec.Top := 110; // 80
       Rec.Bottom := Rec.Top + 20;
-      Rec.Left  := 0;
-      Rec.Right := 800;
+      Rec.Left  := RenderLeft;
+      Rec.Right := RenderRight;
 
       TexRec.Top := (Rec.Top / 600);
       TexRec.Bottom := (Rec.Bottom / 600);
@@ -228,42 +228,42 @@ begin
       //  1. Screen/display resolution (e.g. 1920x1080 -> 16:9)
       //  2. Render aspect (fWidth x fHeight -> variable)
       //  3. Movie aspect (video frame aspect stored in fAspect)
-      ScreenAspect := ScreenWPerScreen / ScreenH;
+      ScreenAspect := ViewW / ViewH;
 
       case ScreenSing.BackgroundAspectCorrection of
         acoCrop: begin
           if (ScreenAspect >= ScreenSing.Tex_BackgroundAspectRatio) then
           begin
-            ScaledTexWidth  := RenderW;
+            ScaledTexWidth  := RenderVisibleW;
             ScaledTexHeight := RenderH * ScreenAspect/ScreenSing.Tex_BackgroundAspectRatio;
           end else
           begin
             ScaledTexHeight := RenderH;
-            ScaledTexWidth  := RenderW * ScreenSing.Tex_BackgroundAspectRatio/ScreenAspect;
+            ScaledTexWidth  := RenderVisibleW * ScreenSing.Tex_BackgroundAspectRatio/ScreenAspect;
           end;
         end;
 
         acoHalfway: begin
-          ScaledTexWidth  := (RenderW + RenderW * ScreenSing.Tex_BackgroundAspectRatio/ScreenAspect)/2;
+          ScaledTexWidth  := (RenderVisibleW + RenderVisibleW * ScreenSing.Tex_BackgroundAspectRatio/ScreenAspect)/2;
           ScaledTexHeight := (RenderH + RenderH * ScreenAspect/ScreenSing.Tex_BackgroundAspectRatio)/2;
         end;
 
         acoLetterBox: begin
           if (ScreenAspect <= ScreenSing.Tex_BackgroundAspectRatio) then
           begin
-            ScaledTexWidth  := RenderW;
+            ScaledTexWidth  := RenderVisibleW;
             ScaledTexHeight := RenderH * ScreenAspect/ScreenSing.Tex_BackgroundAspectRatio;
           end else
           begin
             ScaledTexHeight := RenderH;
-            ScaledTexWidth  := RenderW * ScreenSing.Tex_BackgroundAspectRatio/ScreenAspect;
+            ScaledTexWidth  := RenderVisibleW * ScreenSing.Tex_BackgroundAspectRatio/ScreenAspect;
           end;
         end else
           raise Exception.Create('Unhandled aspect correction!');
       end;
 
       //center video
-      Rec.Left  := (RenderW - ScaledTexWidth) / 2;
+      Rec.Left  := RenderLeft + (RenderVisibleW - ScaledTexWidth) / 2;
       Rec.Right := Rec.Left + ScaledTexWidth;
       Rec.Top := (RenderH - ScaledTexHeight) / 2;
       Rec.Bottom := Rec.Top + ScaledTexHeight;
@@ -297,8 +297,8 @@ begin
       (* half screen + gradient *)
       Rec.Top := 110; // 80
       Rec.Bottom := Rec.Top + 20;
-      Rec.Left  := 0;
-      Rec.Right := 800;
+      Rec.Left  := RenderLeft;
+      Rec.Right := RenderRight;
 
       TexRec.Top := (Rec.Top / 600);
       TexRec.Bottom := (Rec.Bottom / 600);
@@ -360,9 +360,9 @@ begin
     begin
       with ScreenJukebox.Tex_Background do
       begin
-        X := 0;
+        X := RenderLeft;
         Y := 0;
-        W := RenderW;
+        W := RenderVisibleW;
         H := RenderH;
         TexX1 := 0;
         TexX2 := 1;
@@ -380,7 +380,7 @@ end;
 
 procedure SingDrawJukeboxBlackBackground;
 begin
-  Renderer.DrawQuad(0, 0, 0, RenderW, RenderH, 0, 0, 0, 1);
+  Renderer.DrawQuad(RenderLeft, 0, 0, RenderVisibleW, RenderH, 0, 0, 0, 1);
 end;
 
 procedure SingDrawOscilloscopes;

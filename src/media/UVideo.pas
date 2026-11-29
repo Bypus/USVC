@@ -653,10 +653,10 @@ begin
 
   fScreen := 1;
 
-  fPosX := 0;
+  fPosX := RenderLeft;
   fPosY := 0;
   fPosZ := 0;
-  fWidth := RenderW;
+  fWidth := RenderVisibleW;
   fHeight := RenderH;
 
   fFrameRange.Left := 0;
@@ -1117,12 +1117,7 @@ begin
   // get texture and screen positions
   GetVideoRect(ScreenRect, TexRect);
 
-  Renderer.SetScissorRect(
-    round(fPosX*VertexW + (ScreenWPerScreen)*(fScreen-1)),
-    round((RenderH-fPosY-fHeight)*VertexH),
-    round(fWidth*VertexW),
-    round(fHeight*VertexH)
-    );
+  SetRenderScissorRect(fPosX, fPosY, fWidth, fHeight, fScreen);
 
   Renderer.ScissorTest := true;
   with fFrameTex do
