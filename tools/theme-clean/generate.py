@@ -14,12 +14,13 @@ import random
 import re
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
 THEMES = ROOT / "game" / "themes"
 OUT = THEMES / "Clean"
 BASE_SKIN = THEMES / "Modern" / "Blue.ini"
+FONT_BOLD = ROOT / "game" / "fonts" / "NotoSans" / "GoNotoKurrent-Bold.ttf"
 
 # Supersampling factor used to get smooth anti-aliased rounded corners.
 SS = 4
@@ -149,6 +150,95 @@ def write_textures():
     rounded_rect((1560, 40), 20, fill=(38, 44, 58, 255)).save(OUT / "[sing]timeBarBG.png")
 
 
+def capsule_parts(fill, outline, size=64):
+    """Left cap, middle and right cap of a flat capsule (notes are drawn as
+    left + stretched middle + right). Saturated colors are needed because
+    note textures are Colorized (the hue is replaced by the player color)."""
+    big = rounded_rect((size * 2, size), size // 2 - 4, fill=fill, outline=outline, width=3)
+    # leave a small transparent margin above and below the note
+    full = Image.new("RGBA", (size * 2, size), (0, 0, 0, 0))
+    full.alpha_composite(big.resize((size * 2, size - 8)), (0, 4))
+    half = size // 2
+    left = full.crop((0, 0, half, size))
+    right = full.crop((size * 2 - half, 0, size * 2, size))
+    mid = full.crop((size - half, 0, size + half, size))
+    return left, mid, right
+
+
+def write_sing_textures():
+    # notes to sing (player color) and already sung notes (lighter)
+    for prefix, fill, outline in [
+        ("notes", (40, 120, 230, 255), (20, 70, 160, 255)),
+        ("notesPlain", (170, 180, 200, 255), (110, 120, 140, 255)),
+    ]:
+        left, mid, right = capsule_parts(fill, outline)
+        left.save(OUT / f"[sing]{prefix}Left.png")
+        mid.save(OUT / f"[sing]{prefix}Mid.png")
+        right.save(OUT / f"[sing]{prefix}Right.png")
+
+    # soft glow behind sung notes
+    glow = Image.new("RGBA", (128, 64), (0, 0, 0, 0))
+    ImageDraw.Draw(glow).rounded_rectangle((16, 14, 112, 50), radius=18, fill=(40, 120, 230, 150))
+    glow = glow.filter(ImageFilter.GaussianBlur(6))
+    glow.crop((0, 0, 32, 64)).save(OUT / "[sing]notesBgLeft.png")
+    glow.crop((48, 0, 80, 64)).save(OUT / "[sing]notesBgMid.png")
+    glow.crop((96, 0, 128, 64)).save(OUT / "[sing]notesBgRight.png")
+
+    # score box and line rating popup ("great!", "awful!"): Colorized
+    rounded_rect((256, 96), 16, fill=(40, 120, 230, 255)).save(OUT / "[sing]scoreBg.png")
+    rounded_rect((256, 90), 22, fill=(40, 190, 90, 255)).save(OUT / "[sing]lineBonusPopUp.png")
+
+    # rating meter under the score (drawn as is): dark track, thin frame
+    rounded_rect((256, 32), 8, fill=(30, 35, 46, 255)).save(OUT / "[sing]singBarBack.png")
+    rounded_rect((256, 32), 8, fill=(0, 0, 0, 0), outline=(255, 255, 255, 70), width=2).save(OUT / "[sing]singBarFront.png")
+
+    # score screen: flat translucent column instead of the glass tube
+    rounded_rect((256, 768), 28, fill=(255, 255, 255, 18),
+                 outline=(255, 255, 255, 60), width=3).save(OUT / "[score]glass_box.png")
+
+
+def keycap(size, label=None, draw_glyph=None):
+    """Flat outlined key used in the bottom legend (white, tinted by the theme)."""
+    w, h = size
+    img = rounded_rect((w, h), max(6, h // 5), fill=(255, 255, 255, 28),
+                       outline=(255, 255, 255, 230), width=max(2, h // 22))
+    d = ImageDraw.Draw(img)
+    if label:
+        font_size = int(h * (0.42 if len(label) <= 2 else 0.34))
+        font = ImageFont.truetype(str(FONT_BOLD), font_size)
+        d.text((w / 2, h / 2), label, font=font, fill=(255, 255, 255, 255), anchor="mm")
+    if draw_glyph:
+        draw_glyph(d, w, h)
+    return img
+
+
+def write_key_textures():
+    labels = {"13": "1..3", "alt": "Alt", "az": "a..z", "c": "C", "del": "Del",
+              "esc": "Esc", "ins": "Ins", "j": "J", "m": "M", "p": "P"}
+    for name, label in labels.items():
+        keycap((64, 60), label).save(OUT / f"[button]{name}.png")
+
+    def enter_glyph(d, w, h):
+        c = (255, 255, 255, 255)
+        t = max(4, w // 18)
+        d.line([(w * 0.68, h * 0.28), (w * 0.68, h * 0.62), (w * 0.32, h * 0.62)], fill=c, width=t)
+        d.polygon([(w * 0.24, h * 0.62), (w * 0.38, h * 0.50), (w * 0.38, h * 0.74)], fill=c)
+
+    def navi_glyph(d, w, h):
+        c = (255, 255, 255, 255)
+        cx, cy, a = w / 2, h / 2, h * 0.13
+        for dx, dy in [(0, -1), (0, 1), (-1, 0), (1, 0)]:
+            px, py = cx + dx * h * 0.25, cy + dy * h * 0.25
+            if dx == 0:
+                pts = [(px - a, py - dy * a * 0.7), (px + a, py - dy * a * 0.7), (px, py + dy * a * 0.9)]
+            else:
+                pts = [(px - dx * a * 0.7, py - a), (px - dx * a * 0.7, py + a), (px + dx * a * 0.9, py)]
+            d.polygon(pts, fill=c)
+
+    keycap((128, 120), draw_glyph=enter_glyph).save(OUT / "[button]enter.png")
+    keycap((128, 120), draw_glyph=navi_glyph).save(OUT / "[button]navi.png")
+
+
 def write_skins():
     base = BASE_SKIN.read_text(encoding="utf-8")
     generated = {p.name for p in OUT.glob("[[]*")}
@@ -175,5 +265,7 @@ def write_skins():
 
 if __name__ == "__main__":
     write_textures()
+    write_sing_textures()
+    write_key_textures()
     write_skins()
     print(f"Clean theme assets written to {OUT}")
