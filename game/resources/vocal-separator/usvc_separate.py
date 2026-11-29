@@ -10,6 +10,10 @@ where the game finds it. Delete the "instrumentals" folder to undo everything.
 In the game, the "Vocals volume" option and the K key then fade the vocals in
 and out at full quality.
 
+The game starts this script by itself for each song you preview in the song
+list (when the vocals volume is below 100 %), so running it by hand on the
+whole library is optional.
+
 Requirements: Python 3.9+ and Demucs (pip install demucs). A NVIDIA GPU makes
 it much faster (a few seconds per song instead of about a minute).
 
@@ -28,6 +32,7 @@ from pathlib import Path
 SUFFIX = " [instrumental].mp3"
 AUDIO_TAGS = (b"#AUDIO:", b"#MP3:")
 BOM = b"\xef\xbb\xbf"
+EXIT_NO_DEMUCS = 3  # known by the game (UVocalSeparator)
 
 
 def decode(raw):
@@ -72,7 +77,10 @@ def separate(audio_path, out_path, model, device):
         subprocess.run(cmd, check=True)
         stem = os.path.splitext(os.path.basename(audio_path))[0]
         result = os.path.join(tmp, model, stem, "no_vocals.mp3")
-        shutil.move(result, out_path)
+        # the game must never see a half-written file
+        part = out_path + ".part"
+        shutil.move(result, part)
+        os.replace(part, out_path)
 
 
 def main():
@@ -95,7 +103,8 @@ def main():
         try:
             import demucs  # noqa: F401
         except ImportError:
-            sys.exit("Demucs is not installed: run  pip install demucs")
+            print("Demucs is not installed: run  pip install demucs")
+            sys.exit(EXIT_NO_DEMUCS)
 
     game = Path(args.game)
     if not (game / "config.ini").is_file():
@@ -135,6 +144,8 @@ def main():
             failed += 1
     if not args.dry_run:
         print(f"done: {done}, already done: {skipped}, failed: {failed}")
+        if failed:
+            sys.exit(1)
 
 
 if __name__ == "__main__":

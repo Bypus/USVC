@@ -344,6 +344,7 @@ type
 implementation
 
 uses
+  UVocalSeparator,
   UAudioPlaybackBase,
   UGraphic,
   UHelp,
@@ -3244,6 +3245,7 @@ var
   Position:   real;
   I, J:       integer;
 begin
+  UpdateVocalSeparator;
 
   FadeMessage();
 
@@ -3791,6 +3793,8 @@ begin
   if AudioPlayback.Open(Song.Path.Append(Song.Audio),nil) then
   begin
     PreviewOpened := Interaction;
+    // make its AI instrumental in the background, ready when it is sung
+    RequestInstrumental(Song);
 
     Song.GetPreviewRange(AudioPlayback.Length, PreviewPos, PreviewEnd);
 
