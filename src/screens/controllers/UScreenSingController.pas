@@ -888,7 +888,10 @@ begin
   MidiFadeIn := false;
 
   if (not Assigned(CurrentSong.Karaoke)) or (CurrentSong.Karaoke = PATH_NONE) then
-    AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Audio), nil)
+  begin
+    AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Audio), nil);
+    AudioPlayback.EnableVocalFilter;
+  end
   else
     AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Audio), CurrentSong.Path.Append(CurrentSong.Karaoke));
 
@@ -1062,7 +1065,10 @@ begin
   if (not Assigned(AudioPlayback)) or (AudioPlayback.Length = 0) or (CurrentSong.Path.Append(CurrentSong.Audio).ToNative <> AudioPlayback.GetFileName) then
   begin
     if (not Assigned(CurrentSong.Karaoke)) or (CurrentSong.Karaoke = PATH_NONE) then
-      AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Audio), nil)
+    begin
+      AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Audio), nil);
+      AudioPlayback.EnableVocalFilter;
+    end
     else
       AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Audio), CurrentSong.Path.Append(CurrentSong.Karaoke));
   end;

@@ -92,6 +92,7 @@ type
       procedure SetVocalsBalance(Balance: single);
       function GetVocalsBalance: single;
       function HasInstrumentalTrack: boolean;
+      procedure EnableVocalFilter;
       function GetOverallVolume: single;
       procedure Rewind;
 
@@ -324,6 +325,10 @@ end;
 function TAudio_Dummy.HasInstrumentalTrack: boolean;
 begin
   Result := false;
+end;
+
+procedure TAudio_Dummy.EnableVocalFilter;
+begin
 end;
 
 function TAudio_Dummy.GetOverallVolume: single;

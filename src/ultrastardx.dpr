@@ -250,6 +250,7 @@ uses
   //------------------------------
 
   UMusic                    in 'base\UMusic.pas',
+  UVocalFilter              in 'media\UVocalFilter.pas',
   UAudioPlaybackBase        in 'media\UAudioPlaybackBase.pas',
 {$IF Defined(UsePortaudioPlayback) or Defined(UseSDLPlayback)}
   UFFT                      in 'lib\fft\UFFT.pas',

@@ -1,3 +1,6 @@
+### Vocal separator
+- [vocal-separator](vocal-separator/README.md): creates instrumental tracks (vocals removed) for your songs with the Demucs AI model
+
 ### Other helpful tools
 - UltraStar Creator https://sourceforge.net/projects/usc/ Sing-around-the-Wold-Ware
 - usdx to midi converter https://github.com/eldan-dex/usdxtomidi LGPLv2.1

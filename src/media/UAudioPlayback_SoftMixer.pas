@@ -688,6 +688,7 @@ begin
         Break;
       end;
 
+      FilterSourceData(@SourceBuffer[SourceBufferCount], SourceSize);
       SourceBufferCount := SourceBufferCount + SourceSize;
 
       if (SkipSourceCount > 0) then

@@ -39,6 +39,7 @@ uses
   UTime,
   UBeatTimer,
   UPath,
+  UVocalFilter,
   UWebcam;
 
 type
@@ -319,8 +320,14 @@ type
       procedure SetStartTime(Time: real); override;
       function Synchronize(BufferSize: integer; FormatInfo: TAudioFormatInfo): integer;
       procedure FillBufferWithFrame(Buffer: PByteArray; BufferSize: integer; Frame: PByteArray; FrameSize: integer);
+      // removes the vocals from freshly decoded source data (if enabled)
+      procedure FilterSourceData(Buffer: PByte; BufferSize: integer);
     public
+      // live vocal removal, set for song music without an instrumental track
+      VocalFilter: TVocalFilter;
+
       constructor Create();
+      destructor Destroy(); override;
 
       (**
        * Opens a SourceStream for playback.
@@ -477,6 +484,9 @@ type
       procedure SetVocalsBalance(Balance: single);
       function GetVocalsBalance: single;
       function HasInstrumentalTrack: boolean;
+      // removes the vocals of the opened music live when it has no
+      // instrumental track; the vocals volume sets how much
+      procedure EnableVocalFilter;
       function GetOverallVolume: single;
       procedure SetLoop(Enabled: boolean);
 
@@ -1332,7 +1342,26 @@ constructor TAudioPlaybackStream.Create();
 begin
   RG := 1.0;
   RGEnabled := false;
+  VocalFilter := nil;
   inherited;
+end;
+
+destructor TAudioPlaybackStream.Destroy();
+begin
+  FreeAndNil(VocalFilter);
+  inherited;
+end;
+
+procedure TAudioPlaybackStream.FilterSourceData(Buffer: PByte; BufferSize: integer);
+var
+  Info: TAudioFormatInfo;
+begin
+  if (not assigned(VocalFilter)) or (not assigned(SourceStream)) or (BufferSize <= 0) then
+    Exit;
+  Info := SourceStream.GetAudioFormatInfo();
+  if (Info.Format = asfS16) or (Info.Format = asfFloat) then
+    VocalFilter.Process(Buffer, BufferSize, Info.Channels, Info.SampleRate,
+                        Info.Format = asfFloat);
 end;
 
 function TAudioPlaybackStream.Open(SourceStream: TAudioSourceStream): boolean;

@@ -214,6 +214,7 @@ begin
   SourceSize := SourceStream.ReadData(Buffer, RequestedSourceSize);
   if (SourceSize < 0) then
     Exit;
+  FilterSourceData(Buffer, SourceSize);
 
   // set preliminary result
   Result := SourceSize;
