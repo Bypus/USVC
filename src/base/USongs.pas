@@ -142,7 +142,19 @@ type
     function VisibleIndex(Index: integer): integer;         // returns visible song index (skips invisible)
 
     function SetFilter(FilterStr: UTF8String; Filter: TSongFilter): cardinal;
+    // shows only the songs having Value in the field of Filter (exact match,
+    // case-insensitive; fields with several values like "Japanese, English"
+    // match each of them). An empty Value shows all songs.
+    function SetFilterValue(const Value: UTF8String; Filter: TSongFilter): cardinal;
   end;
+
+  TFilterValues = array of UTF8String;
+
+// value of a song field used by the value filters (Language, Edition, Genre,
+// Year, Creator); empty for other filter types
+function SongFilterField(Song: TSong; Filter: TSongFilter): UTF8String;
+// splits a field into its values ("Japanese, English" -> two values)
+function SplitFilterValues(const Field: UTF8String): TFilterValues;
 
 var
   Songs:    TSongs;    // all songs
@@ -1076,6 +1088,77 @@ begin
     Song[LastVisChecked].VisibleIndex := LastVisIndex;
   end;
   Result := Song[Index].VisibleIndex;
+end;
+
+function SongFilterField(Song: TSong; Filter: TSongFilter): UTF8String;
+begin
+  case Filter of
+    fltLanguage: Result := Song.Language;
+    fltEdition:  Result := Song.Edition;
+    fltGenre:    Result := Song.Genre;
+    fltCreator:  Result := Song.Creator;
+    fltYear:
+      if (Song.Year > 0) then
+        Result := IntToStr(Song.Year)
+      else
+        Result := '';
+  else
+    Result := '';
+  end;
+end;
+
+function SplitFilterValues(const Field: UTF8String): TFilterValues;
+var
+  I, Start: integer;
+  Value: UTF8String;
+begin
+  SetLength(Result, 0);
+  Start := 1;
+  for I := 1 to Length(Field) + 1 do
+  begin
+    if (I > Length(Field)) or (Field[I] in [',', ';', '/']) then
+    begin
+      Value := Trim(Copy(Field, Start, I - Start));
+      if (Value <> '') then
+      begin
+        SetLength(Result, Length(Result) + 1);
+        Result[High(Result)] := Value;
+      end;
+      Start := I + 1;
+    end;
+  end;
+end;
+
+function TCatSongs.SetFilterValue(const Value: UTF8String; Filter: TSongFilter): cardinal;
+var
+  I, J: integer;
+  Wanted: UTF8String;
+  Values: TFilterValues;
+begin
+  if (Trim(Value) = '') then
+  begin
+    Result := SetFilter('', fltAll);
+    Exit;
+  end;
+
+  Wanted := UTF8LowerCase(Trim(Value));
+  Result := 0;
+  for I := 0 to High(Song) do
+  begin
+    Song[I].Visible := false;
+    if Song[I].Main then
+      Continue;
+    Values := SplitFilterValues(SongFilterField(Song[I], Filter));
+    for J := 0 to High(Values) do
+      if (UTF8LowerCase(Values[J]) = Wanted) then
+      begin
+        Song[I].Visible := true;
+        Inc(Result);
+        Break;
+      end;
+  end;
+  CatNumShow := -2;
+  ResetVisibleIndexCache;
 end;
 
 function TCatSongs.SetFilter(FilterStr: UTF8String; Filter: TSongFilter): cardinal;
