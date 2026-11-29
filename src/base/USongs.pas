@@ -150,11 +150,12 @@ type
 
   TFilterValues = array of UTF8String;
 
-// value of a song field used by the value filters (Language, Edition, Genre,
-// Year, Creator); empty for other filter types
+// value of a song field used by the value filters (Artist, Language,
+// Edition, Genre, Year, Creator); empty for other filter types
 function SongFilterField(Song: TSong; Filter: TSongFilter): UTF8String;
-// splits a field into its values ("Japanese, English" -> two values)
-function SplitFilterValues(const Field: UTF8String): TFilterValues;
+// splits a field into its values ("Japanese, English" -> two values);
+// artist names are kept whole ("Earth, Wind & Fire")
+function SplitFilterValues(const Field: UTF8String; Filter: TSongFilter): TFilterValues;
 
 var
   Songs:    TSongs;    // all songs
@@ -1093,6 +1094,7 @@ end;
 function SongFilterField(Song: TSong; Filter: TSongFilter): UTF8String;
 begin
   case Filter of
+    fltArtist:   Result := Song.Artist;
     fltLanguage: Result := Song.Language;
     fltEdition:  Result := Song.Edition;
     fltGenre:    Result := Song.Genre;
@@ -1107,12 +1109,21 @@ begin
   end;
 end;
 
-function SplitFilterValues(const Field: UTF8String): TFilterValues;
+function SplitFilterValues(const Field: UTF8String; Filter: TSongFilter): TFilterValues;
 var
   I, Start: integer;
   Value: UTF8String;
 begin
   SetLength(Result, 0);
+  if (Filter = fltArtist) then
+  begin
+    if (Trim(Field) <> '') then
+    begin
+      SetLength(Result, 1);
+      Result[0] := Trim(Field);
+    end;
+    Exit;
+  end;
   Start := 1;
   for I := 1 to Length(Field) + 1 do
   begin
@@ -1148,7 +1159,7 @@ begin
     Song[I].Visible := false;
     if Song[I].Main then
       Continue;
-    Values := SplitFilterValues(SongFilterField(Song[I], Filter));
+    Values := SplitFilterValues(SongFilterField(Song[I], Filter), Filter);
     for J := 0 to High(Values) do
       if (UTF8LowerCase(Values[J]) = Wanted) then
       begin

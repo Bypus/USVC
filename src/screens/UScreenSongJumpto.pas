@@ -62,6 +62,7 @@ type
       fTotalSongs: integer;
       fValueIdx: integer;
       fValueMode: boolean; // the current filter was picked from the list
+      fNarrowText: UTF8String; // typed text: only values containing it are listed
       fPanelTex, fRowTex: TTexture;
 
       procedure SetTextFound(Count: Cardinal);
@@ -123,9 +124,15 @@ begin
         Button[0].Text[0].ColG := Theme.SongJumpto.ButtonSearchText.ColG;
         Button[0].Text[0].ColB := Theme.SongJumpto.ButtonSearchText.ColB;
 
+        // after picking a value, typing continues the typed text
+        if fValueMode then
+          Button[0].Text[0].Text := fNarrowText;
         Button[0].Text[0].Text := Button[0].Text[0].Text + UCS4ToUTF8String(CharCode);
+        fNarrowText := Button[0].Text[0].Text;
         fValueIdx := -1;
         fValueMode := false;
+        if IsValueFilter then
+          CollectValues;
         SetTextFound(CatSongs.SetFilter(Button[0].Text[0].Text, fSelectType));
         ScreenSong.NextRandomSearchIdx := CatSongs.VisibleSongs;
       end;
@@ -135,11 +142,16 @@ begin
     case PressedKey of
       SDLK_BACKSPACE:
         begin
+          if fValueMode then
+            Button[0].Text[0].Text := fNarrowText;
           if (Interaction = 0) and (Length(Button[0].Text[0].Text) > 0) then
           begin
             Button[0].Text[0].DeleteLastLetter();
+            fNarrowText := Button[0].Text[0].Text;
             fValueIdx := -1;
             fValueMode := false;
+            if IsValueFilter then
+              CollectValues;
             SetTextFound(CatSongs.SetFilter(Button[0].Text[0].Text, fSelectType));
             ScreenSong.NextRandomSearchIdx := CatSongs.VisibleSongs;
           end;
@@ -237,7 +249,7 @@ end;
 
 function TScreenSongJumpto.IsValueFilter: boolean;
 begin
-  Result := fSelectType in [fltLanguage, fltEdition, fltGenre, fltYear, fltCreator];
+  Result := fSelectType in [fltArtist, fltLanguage, fltEdition, fltGenre, fltYear, fltCreator];
 end;
 
 destructor TScreenSongJumpto.Destroy;
@@ -247,13 +259,17 @@ begin
   inherited;
 end;
 
-// distinct values of the current filter type with their song counts, sorted
+// distinct values of the current filter type with their song counts, sorted;
+// with a typed text only the values containing it
 procedure TScreenSongJumpto.CollectValues;
 var
   Values: TStringList;
   I, J, Idx: integer;
   Parts: TFilterValues;
+  Narrow: UTF8String;
+  Matches: boolean;
 begin
+  Narrow := UTF8LowerCase(Trim(fNarrowText));
   SetLength(fValues, 0);
   SetLength(fCounts, 0);
   fTotalSongs := 0;
@@ -265,16 +281,21 @@ begin
     begin
       if CatSongs.Song[I].Main then
         Continue;
-      Inc(fTotalSongs);
-      Parts := SplitFilterValues(SongFilterField(CatSongs.Song[I], fSelectType));
+      Parts := SplitFilterValues(SongFilterField(CatSongs.Song[I], fSelectType), fSelectType);
+      Matches := false;
       for J := 0 to High(Parts) do
       begin
+        if (Narrow <> '') and (Pos(Narrow, UTF8LowerCase(Parts[J])) = 0) then
+          Continue;
+        Matches := true;
         Idx := Values.IndexOf(Parts[J]);
         if (Idx < 0) then
           Values.AddObject(Parts[J], TObject(PtrInt(1)))
         else
           Values.Objects[Idx] := TObject(PtrInt(Values.Objects[Idx]) + 1);
       end;
+      if Matches or (Narrow = '') then
+        Inc(fTotalSongs);
     end;
     SetLength(fValues, Values.Count);
     SetLength(fCounts, Values.Count);
@@ -305,7 +326,14 @@ begin
   Button[0].Text[0].ColG := Theme.SongJumpto.ButtonSearchText.ColG;
   Button[0].Text[0].ColB := Theme.SongJumpto.ButtonSearchText.ColB;
 
-  if (fValueIdx < 0) then
+  if (fValueIdx < 0) and (fNarrowText <> '') then
+  begin
+    // "All" while text is typed: back to the typed search
+    fValueMode := false;
+    Button[0].Text[0].Text := fNarrowText;
+    SetTextFound(CatSongs.SetFilter(fNarrowText, fSelectType));
+  end
+  else if (fValueIdx < 0) then
   begin
     // "All": no filter
     fValueMode := false;
@@ -325,6 +353,10 @@ end;
 
 procedure TScreenSongJumpto.OnTypeChanged;
 begin
+  // a value picked for the previous type means nothing for the new one
+  if fValueMode then
+    Button[0].Text[0].Text := fNarrowText;
+  fNarrowText := Button[0].Text[0].Text;
   SetLength(fValues, 0);
   SetLength(fCounts, 0);
   fValueIdx := -1;
@@ -472,6 +504,10 @@ begin
 
     Button[0].Text[0].Text := '';
     Text[0].Text := Theme.SongJumpto.NoSongsFound;
+    fNarrowText := '';
+    fValueMode := false;
+    fValueIdx := -1;
+    SetLength(fValues, 0);
   end;
 
   //Select Input
