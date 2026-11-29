@@ -223,6 +223,9 @@ type
     procedure   SetMedleyMode();
     procedure   Clear();
     function    MD5SongFile(SongFileR: TTextFileStream): string;
+    // instrumental track: the song's #INSTRUMENTAL file, else one made by
+    // tools/vocal-separator in the user folder; PATH_NONE if there is none
+    function    InstrumentalFile: IPath;
   end;
 
   TSongOptions = class
@@ -1956,6 +1959,28 @@ begin
   DuetNames[1] := 'P2';
 
   Relative := false;
+end;
+
+// instrumentals made by tools/vocal-separator are kept outside the song
+// folders: <user folder>/instrumentals/<song folder>/<audio> [instrumental].mp3
+function TSong.InstrumentalFile: IPath;
+var
+  FolderName: UTF8String;
+begin
+  Result := PATH_NONE;
+  if Assigned(Karaoke) and (Karaoke <> PATH_NONE) and Karaoke.IsSet then
+  begin
+    Result := Path.Append(Karaoke);
+    Exit;
+  end;
+  if (not Assigned(Path)) or (not Assigned(Audio)) or (Audio = PATH_NONE) then
+    Exit;
+  FolderName := ExtractFileName(ExcludeTrailingPathDelimiter(Path.ToUTF8));
+  Result := Platform.GetGameUserPath.Append('instrumentals', pdAppend)
+    .Append(FolderName, pdAppend)
+    .Append(Audio.SetExtension('').ToUTF8 + ' [instrumental].mp3');
+  if not Result.IsFile then
+    Result := PATH_NONE;
 end;
 
 function TSong.Analyse(const ReadCustomTags: Boolean; DuetChange: boolean; RapToFreestyle: boolean; OutOfBoundsToFreestyle: boolean; AudioLength: real; ForceLoadNotes: boolean): boolean;

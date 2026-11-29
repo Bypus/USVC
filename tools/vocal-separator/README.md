@@ -1,8 +1,10 @@
 # Vocal separator
 
 Creates high-quality instrumental tracks (vocals removed) for your songs with
-the [Demucs](https://github.com/facebookresearch/demucs) AI model, and adds the
-`#INSTRUMENTAL` tag to each song so the game uses them.
+the [Demucs](https://github.com/facebookresearch/demucs) AI model. Your song
+folders are only read, never changed: the instrumentals are saved in the
+game's own `instrumentals` folder, where the game finds them. Delete that
+folder to undo everything.
 
 Demucs is a separate install (Python and PyTorch, about 2 GB), so the game
 itself stays light. Songs that are not processed still get the game's live
@@ -16,18 +18,18 @@ vocal filter, which is lighter but less clean.
 ## Use
 
 ```
-python usvc_separate.py "C:/path/to/songs"
+python usvc_separate.py --game "C:/path/to/game" "C:/path/to/songs"
 ```
 
+- `--game` is the folder that holds the game's `config.ini`: the game folder
+  for a portable copy, `%APPDATA%\ultrastardx` for an installed one.
+- Each song gets `instrumentals/<song folder>/<audio name> [instrumental].mp3`
+  in that folder.
 - Only songs without an `#INSTRUMENTAL` track are processed. You can stop it
   and run it again later: finished songs are skipped.
-- For each song it writes `<audio name> [instrumental].mp3` next to the song
-  and keeps a copy of the original `.txt` as `.txt.bak`.
-- `--dry-run` lists the songs without changing anything.
+- `--dry-run` lists the songs without creating anything.
 - `--model htdemucs_ft` gives slightly better results, about 4 times slower.
 - A NVIDIA GPU takes a few seconds per song; on a CPU count about a minute.
-- If your songs are under `C:\Program Files`, run the command prompt as
-  administrator, or Windows will refuse to write the files.
 
 ## In the game
 
