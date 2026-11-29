@@ -1224,12 +1224,23 @@ const
   LinesTopThreeRows2 = 245;
   LinesTopThreeRows3 = 370;
 begin
-  // positions
-  NR.Left := 20;
-  NR.Right := 780;
-  NR.Width := 760; //NR.Right - NR.Left;
-  NR.WMid  := 380; //NR.Width / 2;
-  NR.Mid   := 400; //NR.Left + NR.WMid;
+  // positions: the note lanes span the visible area (20px margins), i.e.
+  // 20..780 in 4:3 and the whole width in 16:9. The two-column layouts
+  // (4 and 6 players on one screen) assume NR.Left = 20, so they keep the
+  // classic 4:3 area.
+  if (Screens = 1) and ((PlayersPlay = 4) or (PlayersPlay = 6)) then
+  begin
+    NR.Left := 20;
+    NR.Right := 780;
+  end
+  else
+  begin
+    NR.Left := RenderLeft + 20;
+    NR.Right := RenderRight - 20;
+  end;
+  NR.Width := NR.Right - NR.Left;
+  NR.WMid  := NR.Width / 2;
+  NR.Mid   := NR.Left + NR.WMid;
 
   TrackP1 := 0;
   TrackP2 := 0;

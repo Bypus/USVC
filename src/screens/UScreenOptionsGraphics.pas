@@ -52,6 +52,7 @@ type
       ResolutionEmpty:     integer; // not used, only to prevent changing original by-ref passed variable
 
       OldWindowMode:       integer;
+      OldAspectRatio:      integer;
 
       // resolutions shown in the resolution slide: only those matching the
       // selected aspect ratio. ResolutionMap maps them to indices in
@@ -63,6 +64,7 @@ type
       procedure UpdateWindowMode;
       procedure UpdateResolution(PickMatching: boolean = false);
       procedure ApplyResolutionChoice;
+      procedure ApplyAndLeave;
 
     public
       constructor Create; override;
@@ -83,7 +85,9 @@ implementation
 uses
   Math,
   UCommon,
+  UConfig,
   UGraphic,
+  URecord,
   UHelp,
   ULanguage,
   ULog,
@@ -121,14 +125,8 @@ begin
       SDLK_ESCAPE,
       SDLK_BACKSPACE :
         begin
-          Ini.Save;
-          AudioPlayback.PlaySound(SoundLib.Back);
-
-          // apply like the back button, so a changed aspect ratio/resolution takes effect now
-          if OldWindowMode <> Ini.FullScreen then UGraphic.UpdateVideoMode()
-          else UGraphic.UpdateResolution();
-
-          FadeTo(@ScreenOptions);
+          ApplyAndLeave;
+          Exit;
         end;
       SDLK_TAB:
       begin
@@ -138,13 +136,8 @@ begin
         begin
           if SelInteraction = ord(iBackButton) then
           begin
-            Ini.Save;
-            AudioPlayback.PlaySound(SoundLib.Back);
-
-            if OldWindowMode <> Ini.FullScreen then UGraphic.UpdateVideoMode()
-            else UGraphic.UpdateResolution();
-
-            FadeTo(@ScreenOptions);
+            ApplyAndLeave;
+            Exit;
           end;
         end;
       SDLK_DOWN:
@@ -199,6 +192,7 @@ begin
 
   if CurrentWindowMode = Mode_Windowed then Ini.SetResolution(ScreenW, ScreenH);
 
+  OldAspectRatio := Ini.AspectRatio;
   UpdateWindowMode();
   UpdateResolution();
 
@@ -323,6 +317,41 @@ begin
 
   UpdateSelectSlideOptions(SelectResolution, ResolutionChoices, ResolutionChoice);
   ApplyResolutionChoice;
+end;
+
+{ Saves and applies the settings, then returns to the options menu. A changed
+  aspect ratio reloads the theme (its "@Wide" sections) and all screens, like a
+  theme change does. This screen is destroyed by that, so callers must exit
+  right after calling this. }
+procedure TScreenOptionsGraphics.ApplyAndLeave;
+var
+  AspectChanged: boolean;
+  NewW, NewH: integer;
+begin
+  Ini.Save;
+  AudioPlayback.PlaySound(SoundLib.Back);
+  AspectChanged := (Ini.AspectRatio <> OldAspectRatio);
+
+  if OldWindowMode <> Ini.FullScreen then UGraphic.UpdateVideoMode()
+  else UGraphic.UpdateResolution();
+
+  if AspectChanged then
+  begin
+    CalculateScreenMetrics;
+    Theme.LoadTheme(Ini.Theme, Ini.Color);
+    UGraphic.UnLoadScreens();
+    UGraphic.LoadScreens(USDXVersionStr);
+    Ini.Load;
+    AudioInputProcessor.UpdateInputDeviceConfig();
+    ScreenOptions.Interaction := 1; // graphics button
+
+    // LoadScreens drains the SDL event queue, including the resize event of
+    // the new resolution: sync the metrics with the actual window size
+    SDL_GetWindowSize(Screen, @NewW, @NewH);
+    UGraphic.OnWindowResized(NewW, NewH);
+  end;
+
+  FadeTo(@ScreenOptions);
 end;
 
 // stores the resolution picked in the slide into the ini settings

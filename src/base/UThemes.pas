@@ -1135,6 +1135,8 @@ type
 
     // set by "Reflections = 0" in the [Theme] section: disables all mirrored reflections
     NoReflections:    boolean;
+    // 16:9 aspect ratio: "<Section>@Wide" sections override "<Section>"
+    Wide:             boolean;
 
     LastThemeBasic:   TThemeBasic;
     procedure CreateThemeObjects();
@@ -1294,6 +1296,7 @@ uses
 
 const
   MAX_INHERITANCE = 10;
+  WIDE_SECTION_SUFFIX = '@Wide';
 
 constructor TTheme.Create;
 begin
@@ -1496,6 +1499,7 @@ begin
     Result := true;
     OpenFile(ThemeNum);
     NoReflections := not ThemeIni.ReadBool('Theme', 'Reflections', true);
+    Wide := (Ini.AspectRatio = 0);
     if ThemeIni.ReadString('Theme', 'Name', '') <> '' then
     begin
 
@@ -2195,42 +2199,58 @@ begin
     Result := False;
 end;
 
+// Returns the section and the sections it inherits from, in lookup order.
+// In 16:9 mode a section "<Name>@Wide" (if present) is inserted before each
+// section of the chain, so wide layouts only need to override some keys.
 function TTheme.GetSectionList(const Name: string): TThemeSectionList;
+
+  function FindIni(const SectionName: string): TMemIniFile;
+  begin
+    if (ThemeIni.SectionExists(SectionName)) then
+      Result := ThemeIni
+    else if ((BaseThemeIni <> nil) and (BaseThemeIni.SectionExists(SectionName))) then
+      Result := BaseThemeIni
+    else
+      Result := nil;
+  end;
+
+  procedure Add(const SectionName: string; IniFile: TMemIniFile);
+  begin
+    SetLength(Result, Length(Result) + 1);
+    Result[High(Result)].Name := SectionName;
+    Result[High(Result)].IniFile := IniFile;
+  end;
+
 var
-  IniFile: TMemIniFile;
-  I: integer;
-  NextSection: string;
+  IniFile, WideIni: TMemIniFile;
+  Current, NextSection: string;
+  Depth: integer;
 begin
   Result := nil;
-  if (ThemeIni.SectionExists(Name)) then
-    IniFile := ThemeIni
-  else if ((BaseThemeIni <> nil) and (BaseThemeIni.SectionExists(Name))) then
-    IniFile := BaseThemeIni
-  else
+  Current := Name;
+  IniFile := FindIni(Current);
+  if (IniFile = nil) then
     Exit;
-  SetLength(Result, 1);
-  I := 0;
-  Result[I].Name := Name;
-  Result[I].IniFile := IniFile;
 
-  while (Length(Result) < MAX_INHERITANCE) do
+  Depth := 0;
+  while (IniFile <> nil) and (Depth < MAX_INHERITANCE) do
   begin
-    NextSection := Result[I].IniFile.ReadString(Result[I].Name, 'Inherits', '');
+    if Wide then
+    begin
+      WideIni := FindIni(Current + WIDE_SECTION_SUFFIX);
+      if (WideIni <> nil) then
+        Add(Current + WIDE_SECTION_SUFFIX, WideIni);
+    end;
+    Add(Current, IniFile);
+    Inc(Depth);
+
+    NextSection := IniFile.ReadString(Current, 'Inherits', '');
     if (NextSection = '') then
       Break;
-    if (ThemeIni.SectionExists(NextSection)) then
-      IniFile := ThemeIni
-    else if ((BaseThemeIni <> nil) and (BaseThemeIni.SectionExists(Name))) then
-      IniFile := BaseThemeIni
-    else
-    begin
-      Log.LogError('Inherited section "' + NextSection + '" not found (from section "' + Result[I].Name + '")', 'TTheme.GetSectionList');
-      Break;
-    end;
-    Inc(I, 1);
-    SetLength(Result, I + 1);
-    Result[I].Name := NextSection;
-    Result[I].IniFile := IniFile;
+    IniFile := FindIni(NextSection);
+    if (IniFile = nil) then
+      Log.LogError('Inherited section "' + NextSection + '" not found (from section "' + Current + '")', 'TTheme.GetSectionList');
+    Current := NextSection;
   end;
 end;
 
