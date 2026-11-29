@@ -1149,6 +1149,8 @@ type
     function ReadBool(const Sections: TThemeSectionList; const Key: string; DefaultValue: boolean): boolean;
     function ReadFloat(const Sections: TThemeSectionList; const Key: string; DefaultValue: real): real;
   public
+    property ReflectionsDisabled: boolean read NoReflections;
+  public
     Themes:           array of TThemeEntry;
     Loading:          TThemeLoading;
     Main:             TThemeMain;
@@ -3900,7 +3902,7 @@ begin
     Song.Cover.SelectY := ReadInteger(SectionList, 'SelectY', 120);
     Song.Cover.SelectW := ReadInteger(SectionList, 'SelectW', 325);
     Song.Cover.SelectH := ReadInteger(SectionList, 'SelectH', 200);
-    Song.Cover.SelectReflection := ReadBool(SectionList, 'SelectReflection', false);
+    Song.Cover.SelectReflection := ReadBool(SectionList, 'SelectReflection', false) and not NoReflections;
     Song.Cover.SelectReflectionSpacing := ReadInteger(SectionList, 'SelectReflectionSpacing', 0);
     Song.Cover.ZoomThumbW := ReadInteger(SectionList, 'ZoomThumbW', 120);
     Song.Cover.ZoomThumbH := ReadInteger(SectionList, 'ZoomThumbH', 120);
@@ -3915,7 +3917,7 @@ begin
     Song.Cover.SelectY := ReadInteger(SectionList, 'SelectY', 120);
     Song.Cover.SelectW := ReadInteger(SectionList, 'SelectW', 325);
     Song.Cover.SelectH := ReadInteger(SectionList, 'SelectH', 200);
-    Song.Cover.SelectReflection := ReadBool(SectionList, 'SelectReflection', false);
+    Song.Cover.SelectReflection := ReadBool(SectionList, 'SelectReflection', false) and not NoReflections;
     Song.Cover.SelectReflectionSpacing := ReadInteger(SectionList, 'SelectReflectionSpacing', 0);
     Song.Cover.Padding := ReadInteger(SectionList, 'Padding', 4);
 
@@ -3958,7 +3960,7 @@ begin
 
   //  Song.Cover.Style := ThemeIni.ReadInteger('SongCover', 'Style', 4);
   SectionList := GetSectionList('Song' + prefix + 'Cover');
-  Song.Cover.Reflections := ReadBool(SectionList, 'Reflections', false);
+  Song.Cover.Reflections := ReadBool(SectionList, 'Reflections', false) and not NoReflections;
   //Load Cover Pos and Size from Theme Mod End
 
   ThemeLoadEqualizer(Song.Equalizer, 'Song' + prefix + 'Equalizer');

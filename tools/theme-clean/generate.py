@@ -108,14 +108,45 @@ def write_textures():
     rounded_rect((500, 60), 30, fill=(40, 120, 230, 255)).save(OUT / "[special]bar1.png")
     Image.new("RGBA", (1100, 60), (255, 255, 255, 40)).save(OUT / "[special]bar2.png")
 
-    # Dialogs and popups: neutral panels with a thin border.
+    # Song selection: info card under the cover (rounded bottom corners only,
+    # so it joins the square cover) and the left/right arrows.
+    card = rounded_rect((400, 360), 24)
+    card.paste(Image.new("RGBA", (400, 40), (255, 255, 255, 255)), (0, 0))
+    card.save(OUT / "[main]songSelection2.png")
+
+    arrows = Image.new("RGBA", (488, 400), (0, 0, 0, 0))
+    for x0, pts in [(0, [(26, 14), (14, 0), (26, -14)]), (440, [(22, 14), (34, 0), (22, -14)])]:
+        knob = rounded_rect((48, 72), 24, fill=(40, 120, 230, 255))
+        d = ImageDraw.Draw(knob)
+        d.polygon([(px, 36 + py) for px, py in pts], fill=(255, 255, 255, 255))
+        arrows.alpha_composite(knob, (x0, 164))
+    arrows.save(OUT / "[main]songSelection1.png")
+
+    # Popup menus (song menu, jump-to): dark panel and rounded highlight.
+    # rectangle.png replaces Modern's rectangle.jpg (saturated so that the
+    # Colorized type turns it into the accent color).
+    rounded_rect((540, 50), 12, fill=(40, 120, 230, 255)).save(OUT / "[helper]rectangle.png")
+    for fname, size in [
+        ("[interface]dialog_backgroundtop.png", (800, 400)),
+        ("[interface]dialog_backgroundtop2.png", (800, 320)),
+    ]:
+        rounded_rect(size, 24, fill=(24, 28, 38, 245),
+                     outline=(70, 80, 100, 255), width=2).save(OUT / fname)
+
+    # Dialogs and popups: dark panels with a thin border. These are drawn with
+    # Color = White / Type = Transparent, so the baked-in color is what shows.
     for fname, size in [
         ("[interface]dialog_background.png", (800, 400)),
         ("[interface]dialog_background2.png", (800, 400)),
         ("[menu]PopUpFg.png", (600, 400)),
     ]:
-        rounded_rect(size, 28, fill=(255, 255, 255, 235),
-                     outline=(255, 255, 255, 255), width=3).save(OUT / fname)
+        rounded_rect(size, 28, fill=(24, 28, 38, 245),
+                     outline=(70, 80, 100, 255), width=2).save(OUT / fname)
+
+    # Sing screen: dark translucent lyrics bars and time bar.
+    rounded_rect((1560, 170), 22, fill=(14, 17, 24, 200)).save(OUT / "[sing]textBar.png")
+    rounded_rect((1560, 170), 22, fill=(14, 17, 24, 200)).save(OUT / "[sing]textBarDuet.png")
+    rounded_rect((1560, 40), 20, fill=(38, 44, 58, 255)).save(OUT / "[sing]timeBarBG.png")
 
 
 def write_skins():
@@ -126,6 +157,9 @@ def write_skins():
         key, value = match.group(1), match.group(2).strip()
         if value in generated:
             return f"{key}= {value}"
+        as_png = value.rsplit(".", 1)[0] + ".png"
+        if as_png in generated:
+            return f"{key}= {as_png}"
         return f"{key}= ../Modern/{value}"
 
     textures = re.sub(r"^([^\s#/*;\[][^=]*?)=\s*(\[[^\n]*)$", remap, base, flags=re.M)

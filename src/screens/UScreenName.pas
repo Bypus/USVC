@@ -968,7 +968,7 @@ begin
         Button[B].Y := (Theme.Name.PlayerAvatar.Y  + (Theme.Name.PlayerAvatar.H - Abs(Theme.Name.PlayerAvatar.H * cos(Angle))) * 0.5);
         Button[B].Z := 0.95 - Abs(Pos) * 0.01;
 
-        Button[B].Reflection := true;
+        Button[B].Reflection := not Theme.ReflectionsDisabled;
         Button[B].Reflectionspacing := 2;
 
         if (B <> PlayerAvatarButton[PlayerAvatars[PlayerIndex]]) then
