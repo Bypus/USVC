@@ -52,7 +52,16 @@ type
       fSelectType: TSongFilter;
       fVisSongs: integer;
 
+      // values of the current filter type found in the song library
+      // (languages, genres...), browsed with up/down
+      fValues: array of UTF8String;
+      fValueIdx: integer;
+
       procedure SetTextFound(Count: Cardinal);
+      function IsValueFilter: boolean;
+      procedure CollectValues;
+      procedure StepValue(Delta: integer);
+      procedure OnTypeChanged;
 
       //Visible //Whether the Menu should be Drawn
       //Whether the Menu should be Drawn
@@ -74,6 +83,8 @@ const
 implementation
 
 uses
+  Classes,
+  Math,
   UGraphic,
   UHelp,
   UIni,
@@ -101,6 +112,7 @@ begin
         Button[0].Text[0].ColB := Theme.SongJumpto.ButtonSearchText.ColB;
 
         Button[0].Text[0].Text := Button[0].Text[0].Text + UCS4ToUTF8String(CharCode);
+        fValueIdx := -1;
         SetTextFound(CatSongs.SetFilter(Button[0].Text[0].Text, fSelectType));
         ScreenSong.NextRandomSearchIdx := CatSongs.VisibleSongs;
       end;
@@ -113,6 +125,7 @@ begin
           if (Interaction = 0) and (Length(Button[0].Text[0].Text) > 0) then
           begin
             Button[0].Text[0].DeleteLastLetter();
+            fValueIdx := -1;
             SetTextFound(CatSongs.SetFilter(Button[0].Text[0].Text, fSelectType));
             ScreenSong.NextRandomSearchIdx := CatSongs.VisibleSongs;
           end;
@@ -138,22 +151,19 @@ begin
           end;
         end;
 
+      // browse the values of the library (e.g. every language) for
+      // Language/Edition/Genre/Year/Creator searches
       SDLK_DOWN:
-        begin
-          {SelectNext;
-          Button[0].Text[0].Selected := (Interaction = 0);}
-        end;
+        StepValue(1);
 
       SDLK_UP:
-        begin
-          {SelectPrev;
-          Button[0].Text[0].Selected := (Interaction = 0); }
-        end;
+        StepValue(-1);
 
       SDLK_RIGHT:
         begin
           Interaction := 1;
           InteractInc;
+          OnTypeChanged;
           if (Length(Button[0].Text[0].Text) > 0) then
           begin
             SetTextFound(CatSongs.SetFilter(Button[0].Text[0].Text, fSelectType));
@@ -165,6 +175,7 @@ begin
         begin
           Interaction := 1;
           InteractDec;
+          OnTypeChanged;
           if (Length(Button[0].Text[0].Text) > 0) then
           begin
             SetTextFound(CatSongs.SetFilter(Button[0].Text[0].Text, fSelectType));
@@ -195,9 +206,102 @@ begin
 
   fSelectType := fltAll;
   AddSelectSlide(Theme.SongJumpto.SelectSlideType, PInteger(@fSelectType)^, Theme.SongJumpto.IType);
+  fValueIdx := -1;
 
   Interaction := 0;
   fLastPlayed  := 0;
+end;
+
+function TScreenSongJumpto.IsValueFilter: boolean;
+begin
+  Result := fSelectType in [fltLanguage, fltEdition, fltGenre, fltYear, fltCreator];
+end;
+
+// distinct values of the current filter type, sorted, without duplicates
+procedure TScreenSongJumpto.CollectValues;
+var
+  Values: TStringList;
+  I: integer;
+  Value: UTF8String;
+begin
+  SetLength(fValues, 0);
+  Values := TStringList.Create;
+  try
+    Values.CaseSensitive := false;
+    Values.Sorted := true;
+    Values.Duplicates := dupIgnore;
+    for I := 0 to High(CatSongs.Song) do
+    begin
+      if CatSongs.Song[I].Main then
+        Continue;
+      case fSelectType of
+        fltLanguage: Value := CatSongs.Song[I].Language;
+        fltEdition:  Value := CatSongs.Song[I].Edition;
+        fltGenre:    Value := CatSongs.Song[I].Genre;
+        fltCreator:  Value := CatSongs.Song[I].Creator;
+        fltYear:
+          if CatSongs.Song[I].Year > 0 then
+            Value := IntToStr(CatSongs.Song[I].Year)
+          else
+            Value := '';
+      else
+        Value := '';
+      end;
+      Value := Trim(Value);
+      if (Value <> '') then
+        Values.Add(Value);
+    end;
+    SetLength(fValues, Values.Count);
+    for I := 0 to Values.Count - 1 do
+      fValues[I] := Values[I];
+  finally
+    Values.Free;
+  end;
+end;
+
+// puts the next/previous library value into the search field and filters
+procedure TScreenSongJumpto.StepValue(Delta: integer);
+var
+  Count: integer;
+begin
+  if not IsValueFilter then
+    Exit;
+  if (Length(fValues) = 0) then
+    CollectValues;
+  Count := Length(fValues);
+  if (Count = 0) then
+    Exit;
+
+  if (fValueIdx < 0) then
+  begin
+    if (Delta > 0) then
+      fValueIdx := 0
+    else
+      fValueIdx := Count - 1;
+  end
+  else
+    fValueIdx := (fValueIdx + Delta + Count) mod Count;
+
+  Button[0].Text[0].ColR := Theme.SongJumpto.ButtonSearchText.ColR;
+  Button[0].Text[0].ColG := Theme.SongJumpto.ButtonSearchText.ColG;
+  Button[0].Text[0].ColB := Theme.SongJumpto.ButtonSearchText.ColB;
+  Button[0].Text[0].Text := fValues[fValueIdx];
+  SetTextFound(CatSongs.SetFilter(Button[0].Text[0].Text, fSelectType));
+  ScreenSong.NextRandomSearchIdx := CatSongs.VisibleSongs;
+end;
+
+procedure TScreenSongJumpto.OnTypeChanged;
+begin
+  SetLength(fValues, 0);
+  fValueIdx := -1;
+  // with an empty field, tell how to pick a value
+  if (Length(Button[0].Text[0].Text) = 0) then
+  begin
+    if IsValueFilter then
+      Text[0].Text := Language.Translate('SONG_JUMPTO_HELP_VALUES')
+    else
+      Text[0].Text := Theme.SongJumpto.NoSongsFound;
+  end;
 end;
 
 procedure TScreenSongJumpto.ReapplyFilter;
