@@ -91,6 +91,7 @@ end;
 procedure Start(const Folder: UTF8String);
 var
   Python: UTF8String;
+  I: integer;
 begin
   Python := PythonCommand;
   if (Python = '') or (not ScriptPath.IsFile) then
@@ -103,11 +104,21 @@ begin
 
   Running := TProcess.Create(nil);
   Running.Executable := Python;
+  // the py launcher would follow the script's "#!/usr/bin/env python3" line
+  // to the Microsoft Store alias; -3 makes it use the installed Python 3
+  if SameText(ExtractFileName(Python), 'py.exe') then
+    Running.Parameters.Add('-3');
   Running.Parameters.Add(ScriptPath.ToNative);
   Running.Parameters.Add('--game');
-  Running.Parameters.Add(Platform.GetGameUserPath.ToNative);
+  // no trailing delimiter: a trailing \ would escape the closing quote on Windows
+  Running.Parameters.Add(ExcludeTrailingPathDelimiter(Platform.GetGameUserPath.ToNative));
   Running.Parameters.Add(Folder);
   Running.Options := [poNoConsole];
+  // an active virtual environment (game started from a terminal) would hide
+  // the Python that has Demucs installed
+  for I := 1 to GetEnvironmentVariableCount do
+    if (Pos('VIRTUAL_ENV=', UpperCase(GetEnvironmentString(I))) <> 1) then
+      Running.Environment.Add(GetEnvironmentString(I));
   try
     Running.Execute;
     RunningFolder := Folder;
