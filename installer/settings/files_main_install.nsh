@@ -215,7 +215,9 @@ File .\dependencies\documents\thirdparty\*
 File .\dependencies\documents\documentation.pdf
 
 File ..\game\${exe}.exe
+!ifdef WITH_UPDATER
 File .\dist\${exeupdate}.exe
+!endif
 
 ; Covers dir:
 

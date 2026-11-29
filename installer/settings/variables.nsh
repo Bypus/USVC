@@ -21,7 +21,7 @@
 ;!define ReleaseApp " Stable"
 
 !define installername " Installer"
-!define installerexe "UltraStar.Deluxe_v${VersionStr}${ReleaseMeta}_installer"
+!define installerexe "UltraStar.Deluxe_USVC_v${VersionStr}${ReleaseMeta}_installer"
 
 
 ; generated
@@ -29,9 +29,11 @@
 !define meta StrLower($version)
 
 
-!define name "UltraStar Deluxe"
-!define publisher "USDX Team"
-!define homepage "https://usdx.eu"
+; USVC: own product name, so it installs next to an official UltraStar Deluxe
+; (own folder, uninstall entry and start menu) instead of replacing it
+!define name "UltraStar Deluxe USVC"
+!define publisher "USVC (based on UltraStar Deluxe by the USDX Team)"
+!define homepage "https://github.com/Bypus/USVC"
 !define song_editors "https://open-music-games.org/song-editors/"
 !define forum "https://github.com/UltraStar-Deluxe/USDX/issues"
 !define wiki "https://usdx.eu"
@@ -39,6 +41,9 @@
 !define exe "ultrastardx"
 !define exeuninstall "Uninstall"
 !define exeupdate "Update"
+; The updater downloads official UltraStar Deluxe releases, which would replace
+; this modified version: only build and install it when WITH_UPDATER is defined.
+;!define WITH_UPDATER
 
 !define license ".\dependencies\documents\license.txt"
 !define music1 ".\dependencies\loop.wav"

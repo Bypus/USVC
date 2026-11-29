@@ -9,9 +9,6 @@
 !include nsDialogs.nsh
 !include UAC.nsh
 
-; Build updater first
-!makensis "Update.nsi"
-
 ; ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~
 ; Variables
 ; ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~
@@ -31,6 +28,11 @@
 
 !include "${path_settings}\variables.nsh"
 !include "${path_settings}\functions.nsh"
+
+; Build updater first (disabled for USVC, see WITH_UPDATER in variables.nsh)
+!ifdef WITH_UPDATER
+!makensis "Update.nsi"
+!endif
 
 ; ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~
 ; Export Settings
@@ -456,7 +458,9 @@ Section $(name_section1) Section1
 	CreateShortCut "$SMPROGRAMS\$StartMenuFolder\$(sm_song_editors).lnk" "${song_editors}"
 	CreateShortCut "$SMPROGRAMS\$StartMenuFolder\$(sm_songs).lnk" "$INSTDIR\songs"
 	CreateShortCut "$SMPROGRAMS\$StartMenuFolder\$(sm_uninstall).lnk" "$INSTDIR\${exeuninstall}.exe"
+	!ifdef WITH_UPDATER
 	CreateShortCut "$SMPROGRAMS\$StartMenuFolder\$(sm_update).lnk" "$INSTDIR\${exeupdate}.exe"
+	!endif
 	
 	; SendTo shortcut
 	CreateShortCut "$SENDTO\${name}.lnk" "$INSTDIR\${exe}.exe" "-SongPath"
