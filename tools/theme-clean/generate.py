@@ -150,7 +150,7 @@ def write_textures():
     for fname, size in [
         ("[interface]dialog_background.png", (800, 400)),
         ("[interface]dialog_background2.png", (800, 400)),
-        ("[menu]PopUpFg.png", (600, 400)),
+        ("[menu]popUpFG.png", (600, 400)),
     ]:
         rounded_rect(size, 28, fill=(24, 28, 38, 245),
                      outline=(70, 80, 100, 255), width=2).save(OUT / fname)
@@ -206,6 +206,35 @@ def write_sing_textures():
     # score screen: flat translucent column instead of the glass tube
     rounded_rect((256, 768), 28, fill=(255, 255, 255, 18),
                  outline=(255, 255, 255, 60), width=3).save(OUT / "[score]glass_box.png")
+
+
+def write_score_textures():
+    """Score screen bars and legend boxes (Colorized: the player color replaces
+    the hue, the three shades are kept through saturation/value)."""
+    shades = {"dark": (25, 80, 180, 255), "light": (45, 130, 235, 255),
+              "lightest": (110, 185, 255, 255)}
+
+    def top_rounded(size, radius, fill):
+        img = rounded_rect(size, radius, fill=fill)
+        w, h = size
+        img.paste(Image.new("RGBA", (w, h - radius), fill), (0, radius))
+        return img
+
+    for name, fill in shades.items():
+        Image.new("RGBA", (128, 32), fill).save(OUT / f"[score]level_{name}.png")
+        top_rounded((128, 16), 8, fill).save(OUT / f"[score]level_{name}_round.png")
+        rounded_rect((64, 64), 14, fill=fill).save(OUT / f"[score]bar_box_{name}.png")
+    Image.new("RGBA", (128, 32), shades["light"]).save(OUT / "[score]level.png")
+    top_rounded((128, 16), 8, shades["light"]).save(OUT / "[score]levelRound.png")
+    top_rounded((128, 32), 12, shades["light"]).save(OUT / "[score]endcap.png")
+
+    # player badge behind "P1".."P6" (Colorized) and the separator lines.
+    # Modern's skin refers to "[score]line.png" while the file is "Line.png",
+    # which only works on case-insensitive file systems: Clean ships its own.
+    rounded_rect((64, 64), 14, fill=(40, 120, 230, 255)).save(OUT / "[sing]p.png")
+    line = Image.new("RGBA", (256, 8), (255, 255, 255, 0))
+    line.paste(Image.new("RGBA", (256, 2), (255, 255, 255, 200)), (0, 3))
+    line.save(OUT / "[score]line.png")
 
 
 def keycap(size, label=None, draw_glyph=None):
@@ -277,6 +306,7 @@ def write_skins():
 if __name__ == "__main__":
     write_textures()
     write_sing_textures()
+    write_score_textures()
     write_key_textures()
     write_skins()
     print(f"Clean theme assets written to {OUT}")

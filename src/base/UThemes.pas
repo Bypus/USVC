@@ -1149,6 +1149,9 @@ type
     NoReflections:    boolean;
     // 16:9 aspect ratio: "<Section>@Wide" sections override "<Section>"
     Wide:             boolean;
+    // [TextureSlices] of the theme: default 9-slice corners per texture name
+    // ("Button = 8" or "Button = 8,16" for Slice[,SliceTex])
+    TextureSlices:    TStringList;
 
     LastThemeBasic:   TThemeBasic;
     procedure CreateThemeObjects();
@@ -1162,6 +1165,8 @@ type
     function ReadInteger(const Sections: TThemeSectionList; const Key: string; DefaultValue: integer): integer;
     function ReadBool(const Sections: TThemeSectionList; const Key: string; DefaultValue: boolean): boolean;
     function ReadFloat(const Sections: TThemeSectionList; const Key: string; DefaultValue: real): real;
+    procedure ReadSlice(const Sections: TThemeSectionList; const TexName: string; out Slice, SliceTex: real);
+    procedure LoadTextureSlices;
   public
     property ReflectionsDisabled: boolean read NoReflections;
   public
@@ -1313,6 +1318,7 @@ const
 constructor TTheme.Create;
 begin
   inherited Create();
+  TextureSlices := TStringList.Create;
 
   Loading := TThemeLoading.Create;
   Main := TThemeMain.Create;
@@ -1512,6 +1518,7 @@ begin
     OpenFile(ThemeNum);
     NoReflections := not ThemeIni.ReadBool('Theme', 'Reflections', true);
     Wide := (Ini.AspectRatio = 0);
+    LoadTextureSlices;
     if ThemeIni.ReadString('Theme', 'Name', '') <> '' then
     begin
 
@@ -2330,6 +2337,57 @@ begin
   Result := DefaultValue;
 end;
 
+// 9-slice corners of a widget: its own "Slice"/"SliceTex" keys, otherwise the
+// defaults of its texture from [TextureSlices]
+procedure TTheme.ReadSlice(const Sections: TThemeSectionList; const TexName: string; out Slice, SliceTex: real);
+var
+  Def: string;
+  Comma: integer;
+  DefSlice, DefTex: real;
+begin
+  DefSlice := 0;
+  DefTex := 0;
+  if (TexName <> '') then
+  begin
+    Def := Trim(TextureSlices.Values[TexName]);
+    if (Def <> '') then
+    begin
+      Comma := Pos(',', Def);
+      if (Comma > 0) then
+      begin
+        DefSlice := StrToIntDef(Trim(Copy(Def, 1, Comma - 1)), 0);
+        DefTex := StrToIntDef(Trim(Copy(Def, Comma + 1, Length(Def))), 0);
+      end
+      else
+        DefSlice := StrToIntDef(Def, 0);
+    end;
+  end;
+  Slice := ReadFloat(Sections, 'Slice', DefSlice);
+  if (DefTex <= 0) then
+    DefTex := Slice * 2;
+  SliceTex := ReadFloat(Sections, 'SliceTex', DefTex);
+end;
+
+procedure TTheme.LoadTextureSlices;
+var
+  IniFile: TMemIniFile;
+  Keys: TStringList;
+  I: integer;
+begin
+  TextureSlices.Clear;
+  IniFile := ResolveThemeFile('TextureSlices');
+  if not IniFile.SectionExists('TextureSlices') then
+    Exit;
+  Keys := TStringList.Create;
+  try
+    IniFile.ReadSection('TextureSlices', Keys);
+    for I := 0 to Keys.Count - 1 do
+      TextureSlices.Values[Trim(Keys[I])] := IniFile.ReadString('TextureSlices', Keys[I], '');
+  finally
+    Keys.Free;
+  end;
+end;
+
 procedure TTheme.ThemeLoadBasic(Theme: TThemeBasic; const Name: string);
 begin
   ThemeLoadBackground(Theme.Background, Name);
@@ -2519,8 +2577,7 @@ begin
   ThemeStatic.TexY2 := ReadFloat(SectionList, 'TexY2', 1);
   ThemeStatic.Reflection         := ReadBool(SectionList, 'Reflection', false) and not NoReflections;
   ThemeStatic.Reflectionspacing  := ReadFloat(SectionList, 'ReflectionSpacing', 15);
-  ThemeStatic.Slice    := ReadFloat(SectionList, 'Slice', 0);
-  ThemeStatic.SliceTex := ReadFloat(SectionList, 'SliceTex', ThemeStatic.Slice * 2);
+  ReadSlice(SectionList, ThemeStatic.Tex, ThemeStatic.Slice, ThemeStatic.SliceTex);
   C := ColorExists(ThemeStatic.Color);
   if C >= 0 then
   begin
@@ -2680,8 +2737,7 @@ begin
   //Reflection Mod
   ThemeButton.Reflection := ReadBool(SectionList, 'Reflection', false) and not NoReflections;
   ThemeButton.ReflectionSpacing := ReadFloat(SectionList, 'ReflectionSpacing', 15);
-  ThemeButton.Slice    := ReadFloat(SectionList, 'Slice', 0);
-  ThemeButton.SliceTex := ReadFloat(SectionList, 'SliceTex', ThemeButton.Slice * 2);
+  ReadSlice(SectionList, ThemeButton.Tex, ThemeButton.Slice, ThemeButton.SliceTex);
 
   ThemeButton.ColR := ReadFloat(SectionList, 'ColR', 1);
   ThemeButton.ColG := ReadFloat(SectionList, 'ColG', 1);
@@ -2789,8 +2845,12 @@ begin
   ThemeSelectS.ArrowH := ReadInteger(SectionList, 'ArrowH', 0);
 
   ThemeSelectS.SkipX := ReadInteger(SectionList, 'SkipX', 0);
-  ThemeSelectS.Slice    := ReadFloat(SectionList, 'Slice', 0);
-  ThemeSelectS.SliceTex := ReadFloat(SectionList, 'SliceTex', ThemeSelectS.Slice * 2);
+  // both backgrounds use the corners of the label texture, or of the value
+  // background texture when the slide has no label texture
+  if (ThemeSelectS.Tex <> '') then
+    ReadSlice(SectionList, ThemeSelectS.Tex, ThemeSelectS.Slice, ThemeSelectS.SliceTex)
+  else
+    ReadSlice(SectionList, ThemeSelectS.TexSBG, ThemeSelectS.Slice, ThemeSelectS.SliceTex);
 
   ThemeSelectS.SBGW := ReadInteger(SectionList, 'SBGW', 400);
 
@@ -3969,11 +4029,10 @@ begin
     Song.ListCover.Reflection := ReadBool(SectionList, 'Reflection', false) and not NoReflections;
     Song.ListCover.ReflectionSpacing := ReadInteger(SectionList, 'ReflectionSpacing', 0);
     Song.ListCover.Padding := ReadInteger(SectionList, 'Padding', 4);
-    Song.ListCover.Slice := ReadFloat(SectionList, 'Slice', 0);
-    Song.ListCover.SliceTex := ReadFloat(SectionList, 'SliceTex', Song.ListCover.Slice * 2);
 
     Song.ListCover.Typ   := ParseTextureType(ReadString(SectionList, 'Type', ''), TEXTURE_TYPE_PLAIN);
     Song.ListCover.Tex := ReadString(SectionList, 'Tex', '');
+    ReadSlice(SectionList, Song.ListCover.Tex, Song.ListCover.Slice, Song.ListCover.SliceTex);
     Song.ListCover.DTex := ReadString(SectionList, 'DTex', '');
 
     Song.ListCover.Color := ReadString(SectionList, 'Color', '');
