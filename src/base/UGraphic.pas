@@ -319,6 +319,8 @@ procedure LoadScreens(Title: string);
 procedure UnloadScreens;
 
 procedure RequestSongReload;
+// rebuilds the song categories with the current Ini.Sorting (no disk rescan)
+procedure RequestSongResort;
 procedure ReloadSongsIfRequested;
 
 function LoadingThreadFunction: integer;
@@ -354,6 +356,7 @@ uses
   UCommandLine,
   UMenu,
   UPathUtils,
+  ULanguage,
   UPlaylist,
   UThemes;
 
@@ -1182,12 +1185,18 @@ end;
 
 var
   SongReloadRequested: boolean = false;
+  SongResortRequested: boolean = false;
 
 // The reload is done later by the main loop, because it frees ScreenSong
 // and the request comes from its input handling.
 procedure RequestSongReload;
 begin
   SongReloadRequested := true;
+end;
+
+procedure RequestSongResort;
+begin
+  SongResortRequested := true;
 end;
 
 procedure ShowScreenAfterSongReload(Screen: PMenu);
@@ -1202,15 +1211,18 @@ procedure ReloadSongsIfRequested;
 var
   FromSongScreen: boolean;
   SongScreenState: TSongScreenState;
+  ResortOnly: boolean;
 begin
-  if not SongReloadRequested or (Display = nil) then
+  if not (SongReloadRequested or SongResortRequested) or (Display = nil) then
     Exit;
 
   // wait until a screen transition is finished
   if Assigned(Display.NextScreen) or Assigned(Display.NextScreenWithCheck) then
     Exit;
 
+  ResortOnly := not SongReloadRequested;
   SongReloadRequested := false;
+  SongResortRequested := false;
 
   FromSongScreen := (Display.CurrentScreen = @ScreenSong);
   if not (FromSongScreen or (Display.CurrentScreen = @ScreenMain)) then
@@ -1227,7 +1239,10 @@ begin
 
   // same procedure as after changing the song sorting in the options
   FreeAndNil(ScreenSong);
-  Songs.ReloadSongList;
+  if ResortOnly then
+    CatSongs.Refresh // new sorting: rebuild the categories only
+  else
+    Songs.ReloadSongList;
   // TScreenSong.Create modifies Theme.Song (list row positions), reset it
   Theme.ThemeSongReload;
   ScreenSong := TScreenSong.Create;
@@ -1243,6 +1258,8 @@ begin
   begin
     ShowScreenAfterSongReload(@ScreenSong);
     ScreenSong.RestoreState(SongScreenState);
+    if ResortOnly then
+      ScreenSong.WriteMessage(Format(Language.Translate('SONG_SORTED_BY'), [ISortingTranslated[Ini.Sorting]]));
   end
   else
     ShowScreenAfterSongReload(@ScreenMain);

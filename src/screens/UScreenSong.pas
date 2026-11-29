@@ -261,6 +261,7 @@ type
       function FinishedMusic: boolean;
 
       procedure WriteMessage(msg: UTF8String);
+      procedure DrawChessboardScrollbar;
       procedure FadeMessage();
       procedure CloseMessage();
 
@@ -1157,6 +1158,17 @@ begin
             PlayListMan.SavePlayList(PlayListMan.CurPlaylist);
             PlayListMan.SetPlayList(PlayListMan.CurPlaylist);
             SetScrollRefresh;
+          end
+          else if (Mode = smNormal) and not MakeMedley and (CatSongs.CatNumShow <> -3) then
+          begin
+            // cycle the song sorting (language, genre, artist...), Shift+O backwards.
+            // The song screen is rebuilt by the main loop and shows the new sorting.
+            if (SDL_ModState and KMOD_SHIFT) <> 0 then
+              Ini.Sorting := (Ini.Sorting + Ord(High(TSortingType))) mod (Ord(High(TSortingType)) + 1)
+            else
+              Ini.Sorting := (Ini.Sorting + 1) mod (Ord(High(TSortingType)) + 1);
+            Ini.Save;
+            RequestSongResort;
           end;
         end;
 
@@ -3354,6 +3366,8 @@ begin
     StaticsList[I].Draw;
   end;
 
+  DrawChessboardScrollbar;
+
   // Jukebox Playlist
   if (Mode = smJukebox) then
   begin
@@ -4667,6 +4681,46 @@ begin
 
 end;
 
+
+{ Vertical scrollbar to the right of the chessboard grid, shown when there
+  are more rows of songs than visible ones: a faint track and a thumb in the
+  accent color showing which part of the list is visible. }
+procedure TScreenSong.DrawChessboardScrollbar;
+const
+  BAR_W = 5;
+  BAR_GAP = 6;
+  MIN_THUMB_H = 16;
+var
+  Cols, Rows, TotalLines, ScrollLines, C: integer;
+  X, Y, H, ThumbH, ThumbY: real;
+  Accent: TRGB;
+begin
+  if (TSongMenuMode(Ini.SongMenu) <> smChessboard) then
+    Exit;
+  Cols := Theme.Song.Cover.Cols;
+  Rows := Theme.Song.Cover.Rows;
+  if (Cols <= 0) or (Rows <= 0) then
+    Exit;
+
+  TotalLines := (CatSongs.VisibleSongs + Cols - 1) div Cols;
+  ScrollLines := TotalLines - Rows;
+  if (ScrollLines <= 0) then
+    Exit;
+
+  X := Theme.Song.Cover.X + Cols * (Theme.Song.Cover.W + Theme.Song.Cover.Padding) + BAR_GAP;
+  Y := Theme.Song.Cover.Y;
+  H := Rows * (Theme.Song.Cover.H + Theme.Song.Cover.Padding) - Theme.Song.Cover.Padding;
+  ThumbH := Max(MIN_THUMB_H, H * Rows / TotalLines);
+  ThumbY := Y + (H - ThumbH) * EnsureRange(ChessboardMinLine / ScrollLines, 0, 1);
+
+  Accent.R := 1; Accent.G := 1; Accent.B := 1;
+  C := ColorExists('ColorDark');
+  if (C >= 0) then
+    Accent := UThemes.Color[C].RGB;
+
+  Renderer.DrawQuad(X, Y, 0.99, BAR_W, H, 1, 1, 1, 0.12);
+  Renderer.DrawQuad(X, ThumbY, 0.99, BAR_W, ThumbH, Accent.R, Accent.G, Accent.B, 0.95);
+end;
 
 procedure TScreenSong.WriteMessage(msg: UTF8String);
 begin

@@ -33,6 +33,9 @@ SKINS = {
     "Ember":    ("Orange", [(220, 100, 40), (200, 50, 70)]),
 }
 
+# skin keys that don't exist in Modern (legend key for "O: sort songs")
+EXTRA_TEXTURES = {"ButtonO": "[button]o.png"}
+
 BG_BASE_TOP = (13, 16, 24)
 BG_BASE_BOTTOM = (20, 24, 36)
 
@@ -254,7 +257,7 @@ def keycap(size, label=None, draw_glyph=None):
 
 def write_key_textures():
     labels = {"13": "1..3", "alt": "Alt", "az": "a..z", "c": "C", "del": "Del",
-              "esc": "Esc", "ins": "Ins", "j": "J", "m": "M", "p": "P"}
+              "esc": "Esc", "ins": "Ins", "j": "J", "m": "M", "p": "P", "o": "O"}
     for name, label in labels.items():
         keycap((64, 60), label).save(OUT / f"[button]{name}.png")
 
@@ -293,6 +296,10 @@ def write_skins():
         return f"{key}= ../Modern/{value}"
 
     textures = re.sub(r"^([^\s#/*;\[][^=]*?)=\s*(\[[^\n]*)$", remap, base, flags=re.M)
+
+    # textures Clean adds on top of Modern's skin keys
+    extra = "".join(f"{k} = {v}\n" for k, v in EXTRA_TEXTURES.items())
+    textures = textures.replace("[Textures]\n", "[Textures]\n" + extra, 1)
 
     for name, (color, _) in SKINS.items():
         bg = f"[bg-main]{name.lower()}.jpg"

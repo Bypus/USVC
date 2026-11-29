@@ -2216,6 +2216,15 @@ begin
   end
   else
     Result := False;
+
+  // in 16:9 a "<Name>@Wide" section can enable or disable the element
+  if Result and Wide then
+  begin
+    if ThemeIni.SectionExists(Name + WIDE_SECTION_SUFFIX) then
+      Enabled := ThemeIni.ReadBool(Name + WIDE_SECTION_SUFFIX, 'Enabled', Enabled)
+    else if (BaseThemeIni <> nil) and BaseThemeIni.SectionExists(Name + WIDE_SECTION_SUFFIX) then
+      Enabled := BaseThemeIni.ReadBool(Name + WIDE_SECTION_SUFFIX, 'Enabled', Enabled);
+  end;
 end;
 
 // Returns the section and the sections it inherits from, in lookup order.

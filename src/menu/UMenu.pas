@@ -555,6 +555,16 @@ end;
 //AddButtonCollection:
 //Create a Button Collection;
 //----------------------
+// 9-slice corners (theme keys "Slice"/"SliceTex") for a widget texture
+procedure SetTextureSlice(Tex: TTexture; Slice, SliceTex: real);
+begin
+  if (Tex <> nil) then
+  begin
+    Tex.SliceSize := Slice;
+    Tex.SliceTexPx := SliceTex;
+  end;
+end;
+
 procedure TMenu.AddButtonCollection(const ThemeCollection: TThemeButtonCollection; const Num: byte);
 var
   BT, BTLen:         integer;
@@ -636,6 +646,10 @@ begin
   end;
   ButtonCollection[Num].FadeTexPos := ThemeCollection.Style.FadeTexPos;
 
+  SetTextureSlice(ButtonCollection[Num].Texture, ThemeCollection.Style.Slice, ThemeCollection.Style.SliceTex);
+  SetTextureSlice(ButtonCollection[Num].DeSelectTexture, ThemeCollection.Style.Slice, ThemeCollection.Style.SliceTex);
+  SetTextureSlice(ButtonCollection[Num].FadeTex, ThemeCollection.Style.Slice, ThemeCollection.Style.SliceTex);
+
   BTLen := Length(ThemeCollection.Style.Text);
   for BT := 0 to BTLen-1 do
   begin
@@ -643,16 +657,6 @@ begin
         ThemeCollection.Style.Text[BT].ColR, ThemeCollection.Style.Text[BT].ColG, ThemeCollection.Style.Text[BT].ColB,
         ThemeCollection.Style.Text[BT].Font, ThemeCollection.Style.Text[BT].Style, ThemeCollection.Style.Text[BT].Size,
         ThemeCollection.Style.Text[BT].Align, ThemeCollection.Style.Text[BT].Text);
-  end;
-end;
-
-// 9-slice corners (theme keys "Slice"/"SliceTex") for a widget texture
-procedure SetTextureSlice(Tex: TTexture; Slice, SliceTex: real);
-begin
-  if (Tex <> nil) then
-  begin
-    Tex.SliceSize := Slice;
-    Tex.SliceTexPx := SliceTex;
   end;
 end;
 
