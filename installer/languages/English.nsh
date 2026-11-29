@@ -129,6 +129,7 @@ ${LangFileString} sc_desktop "Create Desktop Shortcut"
 ; Sections and SectionGroups
 
 ${LangFileString} name_section1 "Main components"
+${LangFileString} name_section_ai "AI vocal removal (optional)"
 ${LangFileString} name_section2 "Songs"
 ${LangFileString} name_s2_sub1 "Jonathan Coulton"
 ${LangFileString} name_s2_sub2 "Shearer"
@@ -137,6 +138,8 @@ ${LangFileString} name_s2_sub4 "Pornophonique"
 ;${LangFileString} name_section3 "Themes"
 
 ${LangFileString} DESC_Section1 "These are the basic files needed by ${name}"
+${LangFileString} DESC_SectionAI "Removes the vocals of your songs with an AI (Demucs) for clean karaoke. Needs Python and Demucs installed separately (about 2 GB), a NVIDIA graphics card is recommended, and uses up to 5 GB of disk. Without it, a lighter live filter is used."
+${LangFileString} warn_section_ai "AI vocal removal is optional and heavy:$\r$\n$\r$\n- it needs Python 3 and Demucs, installed separately (pip install demucs, about 2 GB),$\r$\n- it is fast with a NVIDIA graphics card, slow (about a minute per song) without,$\r$\n- it keeps up to 5 GB of instrumentals on your disk (the least recently sung are deleted).$\r$\n$\r$\nAfter installing, turn it on in Options > Sound > AI vocal removal."
 ${LangFileString} DESC_Section2 "You can choose which songs should be downloaded (Requires Internet Connection!)"
 ${LangFileString} DESC_Section2_sub1 "You can choose which Jonathan Coulton songs (CC by-nc 3.0) should be installed."
 ${LangFileString} DESC_Section2_sub2 "You can choose which Shearer songs (CC by-nc-sa 2.0 / 3.0) should be installed."

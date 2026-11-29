@@ -489,6 +489,18 @@ Section $(name_section1) Section1
 SectionEnd
 
 ;------------------------------------
+; OPTIONAL AI VOCAL REMOVAL
+;------------------------------------
+
+; unchecked by default: needs Python and Demucs (about 2 GB, installed
+; separately) and uses up to 5 GB of disk for the instrumentals
+Section /o $(name_section_ai) SectionAI
+	SetOutPath "$INSTDIR\resources\vocal-separator"
+	File ..\game\resources\vocal-separator\usvc_separate.py
+	SetOutPath $INSTDIR
+SectionEnd
+
+;------------------------------------
 ; OPTIONAL SONGS (Section 2)
 ;------------------------------------
 
@@ -545,6 +557,7 @@ SectionEnd
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
 
 	!insertmacro MUI_DESCRIPTION_TEXT ${Section1} $(DESC_Section1)
+	!insertmacro MUI_DESCRIPTION_TEXT ${SectionAI} $(DESC_SectionAI)
 	!insertmacro MUI_DESCRIPTION_TEXT ${Section2} $(DESC_Section2)
 	!insertmacro MUI_DESCRIPTION_TEXT ${s2_sub1} $(DESC_Section2_sub1)
 	!insertmacro MUI_DESCRIPTION_TEXT ${s2_sub2} $(DESC_Section2_sub2)
@@ -615,6 +628,18 @@ SectionEnd
 ; ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~
 
 ;!addPluginDir "${path_plugins}\"
+
+; warns (once) when the optional AI vocal removal is ticked
+Var AIWarned
+Function .onSelChange
+	SectionGetFlags ${SectionAI} $0
+	IntOp $0 $0 & ${SF_SELECTED}
+	StrCmp $0 ${SF_SELECTED} 0 ai_done
+	StrCmp $AIWarned "1" ai_done
+	StrCpy $AIWarned "1"
+	MessageBox MB_OK|MB_ICONEXCLAMATION $(warn_section_ai)
+ai_done:
+FunctionEnd
 
 Function .onGUIEnd
 	BGImage::Sound /STOP

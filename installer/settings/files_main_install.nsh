@@ -197,7 +197,8 @@ File /r /x .git /x .gitignore ..\game\themes
 File /r /x .git /x .gitignore ..\game\languages
 File /r /x .git /x .gitignore ..\game\sounds
 File /r /x .git /x .gitignore ..\game\fonts
-File /r /x .git /x .gitignore ..\game\resources
+; the AI vocal separator is an optional component (SectionAI)
+File /r /x .git /x .gitignore /x vocal-separator ..\game\resources
 File /r /x .git /x .gitignore ..\game\visuals
 File /r /x .git /x .gitignore ..\game\webs
 File /r /x .git /x .gitignore ..\game\avatars

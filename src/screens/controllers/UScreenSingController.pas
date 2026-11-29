@@ -199,6 +199,7 @@ const
 implementation
 
 uses
+  UVocalSeparator,
   UDatabase,
   UDisplay,
   UDLLManager,
@@ -238,7 +239,11 @@ begin
     AudioPlayback.EnableVocalFilter;
   end
   else
+  begin
     AudioPlayback.Open(Song.Path.Append(Song.Audio), Instrumental);
+    // recently sung instrumentals are kept by the size limit
+    TouchInstrumental(Instrumental);
+  end;
 end;
 
 function TScreenSingController.ParseInput(PressedKey: Cardinal; CharCode: UCS4Char;
