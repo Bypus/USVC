@@ -492,12 +492,20 @@ SectionEnd
 ; OPTIONAL AI VOCAL REMOVAL
 ;------------------------------------
 
-; unchecked by default: needs Python and Demucs (about 2 GB, installed
-; separately) and uses up to 5 GB of disk for the instrumentals
+; unchecked by default: downloads Python, PyTorch and Demucs (about 2.5 GB)
+; and uses up to 5 GB of disk for the instrumentals
 Section /o $(name_section_ai) SectionAI
 	SetOutPath "$INSTDIR\resources\vocal-separator"
 	File ..\game\resources\vocal-separator\usvc_separate.py
+	File ..\game\resources\vocal-separator\install_prerequisites.ps1
 	SetOutPath $INSTDIR
+	; installs the prerequisites in a window that shows the progress; a
+	; failure leaves the game installed, with its live vocal filter
+	DetailPrint "$(detail_section_ai)"
+	ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\resources\vocal-separator\install_prerequisites.ps1"' $0
+	StrCmp $0 "0" ai_ok
+	MessageBox MB_OK|MB_ICONINFORMATION "$(fail_section_ai)" /SD IDOK
+ai_ok:
 SectionEnd
 
 ;------------------------------------

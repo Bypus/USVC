@@ -13,9 +13,16 @@ to undo everything.
 
 ## Install (once)
 
+On Windows, the installer's "AI vocal removal (optional)" component does it
+for you (Python 3.12 via winget if missing, PyTorch with CUDA when a NVIDIA
+card is found, Demucs; about 2.5 GB). It can be run again by hand:
+`powershell -ExecutionPolicy Bypass -File game/resources/vocal-separator/install_prerequisites.ps1`
+
+By hand, or on Linux and macOS:
+
 1. Install Python 3.9 or newer.
 2. For a NVIDIA GPU (a few seconds per song instead of about a minute):
-   `pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu124`
+   `pip install torch --index-url https://download.pytorch.org/whl/cu124`
 3. `pip install demucs`
 
 The AI model is downloaded on first use, then used offline (no Hugging Face
