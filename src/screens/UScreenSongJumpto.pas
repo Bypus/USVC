@@ -63,6 +63,7 @@ type
       fValueIdx: integer;
       fValueMode: boolean; // the current filter was picked from the list
       fNarrowText: UTF8String; // typed text: only values containing it are listed
+      fValuesValid: boolean;   // fValues matches the current type and typed text
       fPanelTex, fRowTex: TTexture;
 
       procedure SetTextFound(Count: Cardinal);
@@ -72,6 +73,7 @@ type
       procedure ApplyValue;
       procedure OnTypeChanged;
       procedure DrawValueList;
+      function NeedsMoreText: boolean;
 
       //Visible //Whether the Menu should be Drawn
       //Whether the Menu should be Drawn
@@ -270,9 +272,18 @@ var
   Matches: boolean;
 begin
   Narrow := UTF8LowerCase(Trim(fNarrowText));
+  fValuesValid := true;
   SetLength(fValues, 0);
   SetLength(fCounts, 0);
   fTotalSongs := 0;
+  if NeedsMoreText then
+  begin
+    // too many artists to list them all: wait for 2 typed letters
+    for I := 0 to High(CatSongs.Song) do
+      if not CatSongs.Song[I].Main then
+        Inc(fTotalSongs);
+    Exit;
+  end;
   Values := TStringList.Create;
   try
     Values.CaseSensitive := false;
@@ -314,10 +325,16 @@ procedure TScreenSongJumpto.StepValue(Delta: integer);
 begin
   if not IsValueFilter then
     Exit;
-  if (Length(fValues) = 0) then
+  if not fValuesValid then
     CollectValues;
   fValueIdx := EnsureRange(fValueIdx + Delta, -1, High(fValues));
   ApplyValue;
+end;
+
+// artists are only listed once 2 letters are typed (there are too many)
+function TScreenSongJumpto.NeedsMoreText: boolean;
+begin
+  Result := (fSelectType = fltArtist) and (LengthUTF8(Trim(fNarrowText)) < 2);
 end;
 
 procedure TScreenSongJumpto.ApplyValue;
@@ -359,6 +376,7 @@ begin
   fNarrowText := Button[0].Text[0].Text;
   SetLength(fValues, 0);
   SetLength(fCounts, 0);
+  fValuesValid := false;
   fValueIdx := -1;
   fValueMode := false;
   if IsValueFilter then
@@ -390,9 +408,11 @@ var
   Accent, Dim: TRGB;
   LabelText, CountText: UTF8String;
 begin
-  if (Length(fValues) = 0) then
+  if not fValuesValid then
     CollectValues;
   Total := Length(fValues) + 1; // + "All"
+  if NeedsMoreText then
+    Total := 2; // "All" + hint
   Rows := Min(Total, MAX_ROWS);
   Sel := fValueIdx + 1;
   First := EnsureRange(Sel - MAX_ROWS div 2, 0, Max(0, Total - Rows));
@@ -441,6 +461,13 @@ begin
     begin
       LabelText := Language.Translate('SONG_JUMPTO_ALL_VALUES');
       CountText := IntToStr(fTotalSongs);
+    end
+    else if NeedsMoreText then
+    begin
+      SetFontColor(Dim.R, Dim.G, Dim.B, 1);
+      SetFontPos(PANEL_X + PAD + 10, RowY + (ROW_H - TEXT_SIZE) / 2 - 1);
+      PrintText(Language.Translate('SONG_JUMPTO_TYPE_MORE'));
+      Continue;
     end
     else
     begin
@@ -508,6 +535,7 @@ begin
     fValueMode := false;
     fValueIdx := -1;
     SetLength(fValues, 0);
+    fValuesValid := false;
   end;
 
   //Select Input
