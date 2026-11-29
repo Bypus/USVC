@@ -213,6 +213,8 @@ jobs:
         uses: actions/download-artifact@v5
         with:
           path: artifacts
+          # only the game builds, not the docker build record of the Linux job
+          pattern: UltraStarDeluxe-*
       - name: Prepare release files
         run: |
           mkdir release
