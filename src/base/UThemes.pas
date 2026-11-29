@@ -1133,6 +1133,9 @@ type
     ThemeIni:         TMemIniFile;
     BaseThemeIni:     TMemIniFile;
 
+    // set by "Reflections = 0" in the [Theme] section: disables all mirrored reflections
+    NoReflections:    boolean;
+
     LastThemeBasic:   TThemeBasic;
     procedure CreateThemeObjects();
     procedure OpenFile(ThemeNum: integer);
@@ -1490,6 +1493,7 @@ begin
   begin
     Result := true;
     OpenFile(ThemeNum);
+    NoReflections := not ThemeIni.ReadBool('Theme', 'Reflections', true);
     if ThemeIni.ReadString('Theme', 'Name', '') <> '' then
     begin
 
@@ -2409,7 +2413,7 @@ begin
   ThemeText.DColor := ReadString(SectionList, 'DColor', '');
 
   //Reflection
-  ThemeText.Reflection         := ReadBool(SectionList, 'Reflection', ThemeText.Reflection);
+  ThemeText.Reflection         := ReadBool(SectionList, 'Reflection', ThemeText.Reflection) and not NoReflections;
   ThemeText.Reflectionspacing  := ReadFloat(SectionList, 'ReflectionSpacing', ThemeText.Reflectionspacing);
 
   C := ColorExists(ThemeText.Color);
@@ -2479,7 +2483,7 @@ begin
   ThemeStatic.TexY1 := ReadFloat(SectionList, 'TexY1', 0);
   ThemeStatic.TexX2 := ReadFloat(SectionList, 'TexX2', 1);
   ThemeStatic.TexY2 := ReadFloat(SectionList, 'TexY2', 1);
-  ThemeStatic.Reflection         := ReadBool(SectionList, 'Reflection', false);
+  ThemeStatic.Reflection         := ReadBool(SectionList, 'Reflection', false) and not NoReflections;
   ThemeStatic.Reflectionspacing  := ReadFloat(SectionList, 'ReflectionSpacing', 15);
   C := ColorExists(ThemeStatic.Color);
   if C >= 0 then
@@ -2638,7 +2642,7 @@ begin
   ThemeButton.Typ := ParseTextureType(ReadString(SectionList, 'Type', ''), TEXTURE_TYPE_PLAIN);
 
   //Reflection Mod
-  ThemeButton.Reflection := ReadBool(SectionList, 'Reflection', false);
+  ThemeButton.Reflection := ReadBool(SectionList, 'Reflection', false) and not NoReflections;
   ThemeButton.ReflectionSpacing := ReadFloat(SectionList, 'ReflectionSpacing', 15);
 
   ThemeButton.ColR := ReadFloat(SectionList, 'ColR', 1);
@@ -2791,7 +2795,7 @@ begin
   ThemeEqualizer.H := ReadInteger(SectionList, 'PieceH', 8);
   ThemeEqualizer.Bands := ReadInteger(SectionList, 'Bands', 5);
   ThemeEqualizer.Length := ReadInteger(SectionList, 'Length', 12);
-  ThemeEqualizer.Reflection := ReadBool(SectionList, 'Reflection', false);
+  ThemeEqualizer.Reflection := ReadBool(SectionList, 'Reflection', false) and not NoReflections;
   ThemeEqualizer.ReflectionSpacing := ReadFloat(SectionList, 'ReflectionSpacing', 15);
 
   //Color
@@ -3922,7 +3926,7 @@ begin
     Song.ListCover.W := ReadInteger(SectionList, 'W', 325);
     Song.ListCover.H := ReadInteger(SectionList, 'H', 200);
     Song.ListCover.Z := ReadInteger(SectionList, 'Z', 1);
-    Song.ListCover.Reflection := ReadBool(SectionList, 'Reflection', false);
+    Song.ListCover.Reflection := ReadBool(SectionList, 'Reflection', false) and not NoReflections;
     Song.ListCover.ReflectionSpacing := ReadInteger(SectionList, 'ReflectionSpacing', 0);
     Song.ListCover.Padding := ReadInteger(SectionList, 'Padding', 4);
 
