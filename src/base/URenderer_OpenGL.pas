@@ -309,6 +309,8 @@ begin
   inherited Create(Identifier);
   self.W := W;
   self.H := H;
+  self.PixelW := W;
+  self.PixelH := H;
 
   // prepare OpenGL texture
   glGenTextures(1, @TexID);
@@ -901,8 +903,57 @@ begin
 end;
 
 procedure TRenderer_OpenGLBase.DrawTexture(Texture: TTexture);
+var
+  OldX, OldY, OldW, OldH, OldTexX1, OldTexY1, OldTexX2, OldTexY2: single;
+  SX, SY, DU, DV: single;
+  Xs, Ys, Us, Vs: array[0..3] of single;
+  I, J: integer;
 begin
-  DrawTexture(Texture, MainProgram, UpdateTransformMain, TransformLocationMain);
+  // plain quad, or 9-slice when the texture defines fixed-size corners
+  if (Texture.SliceSize <= 0) or (Texture.SliceTexPx <= 0) or
+     (Texture.PixelW <= 0) or (Texture.PixelH <= 0) or
+     Texture.Reflection or (Texture.AlphaGradient <> gdNone) or
+     (Texture.W <= 0) or (Texture.H <= 0) then
+  begin
+    DrawTexture(Texture, MainProgram, UpdateTransformMain, TransformLocationMain);
+    Exit;
+  end;
+
+  OldX := Texture.X;  OldY := Texture.Y;  OldW := Texture.W;  OldH := Texture.H;
+  OldTexX1 := Texture.TexX1;  OldTexY1 := Texture.TexY1;
+  OldTexX2 := Texture.TexX2;  OldTexY2 := Texture.TexY2;
+
+  // corners keep their size, unless the quad is too small for them
+  SX := Min(Texture.SliceSize, OldW / 2);
+  SY := Min(Texture.SliceSize, OldH / 2);
+  DU := Texture.SliceTexPx / Texture.PixelW * (SX / Texture.SliceSize);
+  DV := Texture.SliceTexPx / Texture.PixelH * (SY / Texture.SliceSize);
+  if OldTexX2 < OldTexX1 then DU := -DU;
+  if OldTexY2 < OldTexY1 then DV := -DV;
+
+  Xs[0] := OldX;  Xs[1] := OldX + SX;  Xs[2] := OldX + OldW - SX;  Xs[3] := OldX + OldW;
+  Ys[0] := OldY;  Ys[1] := OldY + SY;  Ys[2] := OldY + OldH - SY;  Ys[3] := OldY + OldH;
+  Us[0] := OldTexX1;  Us[1] := OldTexX1 + DU;  Us[2] := OldTexX2 - DU;  Us[3] := OldTexX2;
+  Vs[0] := OldTexY1;  Vs[1] := OldTexY1 + DV;  Vs[2] := OldTexY2 - DV;  Vs[3] := OldTexY2;
+
+  for J := 0 to 2 do
+    for I := 0 to 2 do
+    begin
+      Texture.X := Xs[I];
+      Texture.W := Xs[I + 1] - Xs[I];
+      Texture.Y := Ys[J];
+      Texture.H := Ys[J + 1] - Ys[J];
+      Texture.TexX1 := Us[I];
+      Texture.TexX2 := Us[I + 1];
+      Texture.TexY1 := Vs[J];
+      Texture.TexY2 := Vs[J + 1];
+      if (Texture.W > 0) and (Texture.H > 0) then
+        DrawTexture(Texture, MainProgram, UpdateTransformMain, TransformLocationMain);
+    end;
+
+  Texture.X := OldX;  Texture.Y := OldY;  Texture.W := OldW;  Texture.H := OldH;
+  Texture.TexX1 := OldTexX1;  Texture.TexY1 := OldTexY1;
+  Texture.TexX2 := OldTexX2;  Texture.TexY2 := OldTexY2;
 end;
 
 procedure TRenderer_OpenGLBase.DrawGlyph(Texture: TTexture);

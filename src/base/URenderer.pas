@@ -171,6 +171,15 @@ type
       ReflectionTexY1: single;
       ReflectionTexY2: single;
 
+      // Size of the image in pixels (W/H are overwritten with the on-screen size)
+      PixelW, PixelH: integer;
+      // 9-slice drawing: when SliceSize > 0 the corners (SliceTexPx pixels of
+      // the image) are drawn with a fixed size of SliceSize render units and
+      // only the edges and center are stretched, so rounded corners don't get
+      // distorted on buttons of any size.
+      SliceSize: single;
+      SliceTexPx: single;
+
       // Update the pixel data
       procedure UpdateData(Data: PByte; Width, Height: word; PixelsPerRow: integer; Typ: TTextureType); virtual; abstract;
 
@@ -376,6 +385,10 @@ begin
   T.ReflectionAlphaDiff := ReflectionAlphaDiff;
   T.ReflectionTexY1 := ReflectionTexY1;
   T.ReflectionTexY2 := ReflectionTexY2;
+  T.PixelW := PixelW;
+  T.PixelH := PixelH;
+  T.SliceSize := SliceSize;
+  T.SliceTexPx := SliceTexPx;
 end;
 
 destructor TTexture.Destroy();

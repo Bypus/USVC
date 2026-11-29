@@ -646,6 +646,16 @@ begin
   end;
 end;
 
+// 9-slice corners (theme keys "Slice"/"SliceTex") for a widget texture
+procedure SetTextureSlice(Tex: TTexture; Slice, SliceTex: real);
+begin
+  if (Tex <> nil) then
+  begin
+    Tex.SliceSize := Slice;
+    Tex.SliceTexPx := SliceTex;
+  end;
+end;
+
 function TMenu.AddStatic(ThemeStatic: TThemeStatic): integer;
 begin
   Result := AddStatic(ThemeStatic.X, ThemeStatic.Y, ThemeStatic.W, ThemeStatic.H, ThemeStatic.Z,
@@ -653,6 +663,7 @@ begin
     ThemeStatic.TexX1, ThemeStatic.TexY1, ThemeStatic.TexX2, ThemeStatic.TexY2, ThemeStatic.Alpha,
     Skin.GetTextureFileName(ThemeStatic.Tex),
     ThemeStatic.Typ, $FFFFFF, ThemeStatic.Reflection, ThemeStatic.Reflectionspacing);
+  SetTextureSlice(Statics[Result].Texture, ThemeStatic.Slice, ThemeStatic.SliceTex);
 end;
 
 function TMenu.AddStaticPosition(static: TThemePosition): integer;
@@ -1011,6 +1022,10 @@ begin
   end;
 
   Button[Result].FadeTexPos := ThemeButton.FadeTexPos;
+
+  SetTextureSlice(Button[Result].Texture, ThemeButton.Slice, ThemeButton.SliceTex);
+  SetTextureSlice(Button[Result].DeSelectTexture, ThemeButton.Slice, ThemeButton.SliceTex);
+  SetTextureSlice(Button[Result].FadeTex, ThemeButton.Slice, ThemeButton.SliceTex);
 
   BTLen := Length(ThemeButton.Text);
   for BT := 0 to BTLen-1 do
@@ -1606,6 +1621,14 @@ begin
     ThemeSelectS.Text, Data);
   for SO := 0 to High(Values) do
     AddSelectSlideOption(Values[SO]);
+
+  with SelectsS[High(SelectsS)] do
+  begin
+    SetTextureSlice(Texture, ThemeSelectS.Slice, ThemeSelectS.SliceTex);
+    SetTextureSlice(DeSelectTexture, ThemeSelectS.Slice, ThemeSelectS.SliceTex);
+    SetTextureSlice(TextureSBG, ThemeSelectS.Slice, ThemeSelectS.SliceTex);
+    SetTextureSlice(DeSelectTextureSBG, ThemeSelectS.Slice, ThemeSelectS.SliceTex);
+  end;
 
   SelectsS[High(SelectsS)].Text.Size := ThemeSelectS.TextSize;
   SelectsS[High(SelectsS)].Text.Y := ThemeSelectS.Y + (ThemeSelectS.H /2 ) - (ThemeSelectS.TextSize / 2);

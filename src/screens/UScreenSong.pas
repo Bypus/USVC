@@ -1997,6 +1997,16 @@ begin
       Theme.Song.ListCover.Typ,
       Theme.Song.ListCover.Reflection,
       Theme.Song.ListCover.ReflectionSpacing);
+
+    with StaticsList[StaticList[I]] do
+    begin
+      Texture.SliceSize := Theme.Song.ListCover.Slice;
+      Texture.SliceTexPx := Theme.Song.ListCover.SliceTex;
+      TextureSelect.SliceSize := Theme.Song.ListCover.Slice;
+      TextureSelect.SliceTexPx := Theme.Song.ListCover.SliceTex;
+      TextureDeselect.SliceSize := Theme.Song.ListCover.Slice;
+      TextureDeselect.SliceTexPx := Theme.Song.ListCover.SliceTex;
+    end;
   end;
 
   SetLength(ListTextArtist, Num);

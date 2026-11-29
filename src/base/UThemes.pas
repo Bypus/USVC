@@ -138,6 +138,9 @@ type
     //Reflection
     Reflection:           boolean;
     Reflectionspacing:    real;
+    // 9-slice: corner size in render units ("Slice") and in image pixels ("SliceTex")
+    Slice:    real;
+    SliceTex: real;
   end;
   AThemeStatic = array of TThemeStatic;
 
@@ -203,6 +206,10 @@ type
 
     //Button Collection Mod
     Parent: byte; //Number of the Button Collection this Button is assigned to. IF 0: No Assignement
+
+    // 9-slice corners, see TThemeStatic
+    Slice:    real;
+    SliceTex: real;
   end;
 
   //Button Collection Mod
@@ -244,6 +251,10 @@ type
     STColR,  STColG,  STColB,  STInt:     real;
     STDColR, STDColG, STDColB, STDInt:    real;
     SkipX:    integer;
+
+    // 9-slice corners of both backgrounds, see TThemeStatic
+    Slice:    real;
+    SliceTex: real;
   end;
 
   TThemeEqualizer = record
@@ -407,6 +418,7 @@ type
       DColor:  string;
       ColR, ColG, ColB: real;
       DColR, DColG, DColB: real;
+      Slice, SliceTex: real; // 9-slice corners, see TThemeStatic
     end;
 
 
@@ -2507,6 +2519,8 @@ begin
   ThemeStatic.TexY2 := ReadFloat(SectionList, 'TexY2', 1);
   ThemeStatic.Reflection         := ReadBool(SectionList, 'Reflection', false) and not NoReflections;
   ThemeStatic.Reflectionspacing  := ReadFloat(SectionList, 'ReflectionSpacing', 15);
+  ThemeStatic.Slice    := ReadFloat(SectionList, 'Slice', 0);
+  ThemeStatic.SliceTex := ReadFloat(SectionList, 'SliceTex', ThemeStatic.Slice * 2);
   C := ColorExists(ThemeStatic.Color);
   if C >= 0 then
   begin
@@ -2666,6 +2680,8 @@ begin
   //Reflection Mod
   ThemeButton.Reflection := ReadBool(SectionList, 'Reflection', false) and not NoReflections;
   ThemeButton.ReflectionSpacing := ReadFloat(SectionList, 'ReflectionSpacing', 15);
+  ThemeButton.Slice    := ReadFloat(SectionList, 'Slice', 0);
+  ThemeButton.SliceTex := ReadFloat(SectionList, 'SliceTex', ThemeButton.Slice * 2);
 
   ThemeButton.ColR := ReadFloat(SectionList, 'ColR', 1);
   ThemeButton.ColG := ReadFloat(SectionList, 'ColG', 1);
@@ -2773,6 +2789,8 @@ begin
   ThemeSelectS.ArrowH := ReadInteger(SectionList, 'ArrowH', 0);
 
   ThemeSelectS.SkipX := ReadInteger(SectionList, 'SkipX', 0);
+  ThemeSelectS.Slice    := ReadFloat(SectionList, 'Slice', 0);
+  ThemeSelectS.SliceTex := ReadFloat(SectionList, 'SliceTex', ThemeSelectS.Slice * 2);
 
   ThemeSelectS.SBGW := ReadInteger(SectionList, 'SBGW', 400);
 
@@ -3951,6 +3969,8 @@ begin
     Song.ListCover.Reflection := ReadBool(SectionList, 'Reflection', false) and not NoReflections;
     Song.ListCover.ReflectionSpacing := ReadInteger(SectionList, 'ReflectionSpacing', 0);
     Song.ListCover.Padding := ReadInteger(SectionList, 'Padding', 4);
+    Song.ListCover.Slice := ReadFloat(SectionList, 'Slice', 0);
+    Song.ListCover.SliceTex := ReadFloat(SectionList, 'SliceTex', Song.ListCover.Slice * 2);
 
     Song.ListCover.Typ   := ParseTextureType(ReadString(SectionList, 'Type', ''), TEXTURE_TYPE_PLAIN);
     Song.ListCover.Tex := ReadString(SectionList, 'Tex', '');

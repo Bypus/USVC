@@ -98,21 +98,28 @@ def write_textures():
     for name, (_, glows) in SKINS.items():
         background(glows).save(OUT / f"[bg-main]{name.lower()}.jpg", quality=92)
 
-    # Colorized (white) shapes. Sizes are 2x the on-screen size of the
-    # 800x600 grid so they stay sharp on 1080p and above.
-    rounded_rect((300, 100), 18).save(OUT / "[main]button.png")
-    rounded_rect((300, 300), 24).save(OUT / "[helper]buttonFade.png")
-    rounded_rect((1320, 70), 16).save(OUT / "[main]mainBar.png")
-    rounded_rect((800, 80), 18).save(OUT / "[main]selectbg.png")
+    # Tiles, rows and select slides. These are drawn as 9-slice (theme keys
+    # Slice = 8 / SliceTex = 16): the 16px corners keep a fixed size on screen
+    # and only edges and center stretch. Slightly translucent fill with an
+    # opaque 2px rim, multiplied by the tile color.
+    tile = rounded_rect((64, 64), 16, fill=(255, 255, 255, 225),
+                        outline=(255, 255, 255, 255), width=2)
+    for fname in ["[main]button.png", "[helper]buttonFade.png",
+                  "[main]mainBar.png", "[main]selectbg.png"]:
+        tile.save(OUT / fname)
 
-    # Bottom bar: an accent pill on the left, a discreet dark strip elsewhere.
-    rounded_rect((500, 60), 30, fill=(40, 120, 230, 255)).save(OUT / "[special]bar1.png")
-    Image.new("RGBA", (1100, 60), (255, 255, 255, 40)).save(OUT / "[special]bar2.png")
+    # Bottom bar: one continuous translucent strip. bar1 (breadcrumb part)
+    # ends with a 4px accent divider (Colorized, so the divider takes the
+    # skin color); drawn as 9-slice with Slice = 2 / SliceTex = 4.
+    bar1 = Image.new("RGBA", (64, 64), (255, 255, 255, 40))
+    bar1.paste(Image.new("RGBA", (4, 64), (40, 120, 230, 255)), (60, 0))
+    bar1.save(OUT / "[special]bar1.png")
+    Image.new("RGBA", (64, 64), (255, 255, 255, 40)).save(OUT / "[special]bar2.png")
 
     # Song selection: info card under the cover (rounded bottom corners only,
-    # so it joins the square cover) and the left/right arrows.
-    card = rounded_rect((400, 360), 24)
-    card.paste(Image.new("RGBA", (400, 40), (255, 255, 255, 255)), (0, 0))
+    # so it joins the square cover), 9-slice like the tiles.
+    card = rounded_rect((64, 64), 16)
+    card.paste(Image.new("RGBA", (64, 32), (255, 255, 255, 255)), (0, 0))
     card.save(OUT / "[main]songSelection2.png")
 
     arrows = Image.new("RGBA", (488, 400), (0, 0, 0, 0))
@@ -123,10 +130,14 @@ def write_textures():
         arrows.alpha_composite(knob, (x0, 164))
     arrows.save(OUT / "[main]songSelection1.png")
 
+    # Song list rows (Colorized): selected row opaque, other rows faint.
+    rounded_rect((64, 64), 16, fill=(40, 120, 230, 255)).save(OUT / "[main]songSelection5.png")
+    rounded_rect((64, 64), 16, fill=(40, 120, 230, 70)).save(OUT / "[main]songSelection4.png")
+
     # Popup menus (song menu, jump-to): dark panel and rounded highlight.
     # rectangle.png replaces Modern's rectangle.jpg (saturated so that the
     # Colorized type turns it into the accent color).
-    rounded_rect((540, 50), 12, fill=(40, 120, 230, 255)).save(OUT / "[helper]rectangle.png")
+    rounded_rect((64, 64), 16, fill=(40, 120, 230, 255)).save(OUT / "[helper]rectangle.png")
     for fname, size in [
         ("[interface]dialog_backgroundtop.png", (800, 400)),
         ("[interface]dialog_backgroundtop2.png", (800, 320)),
