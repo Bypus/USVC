@@ -378,6 +378,7 @@ implementation
 
 
 uses
+  UVocalSeparator,
   {$IFDEF MSWINDOWS}
   Windows,
   {$ELSE}
@@ -3990,6 +3991,7 @@ var
   end;
 
 begin
+  UpdateVocalSeparator;
   ApplyLibraryRefresh;
   ScreenSongJumpto.UpdateFilter;
   UpdateTransitionPreview;
@@ -4832,6 +4834,8 @@ begin
   if AudioPlayback.Open(Song.Path.Append(Song.Audio), nil, Media, DiskSnapshot) then
   begin
     PreviewOpened := Interaction;
+    // make its AI instrumental in the background, ready when it is sung
+    RequestInstrumental(Song);
     PreviewEndReloaded := false;
 
     Song.GetPreviewRange(AudioPlayback.Length, PreviewPos, PreviewEnd);

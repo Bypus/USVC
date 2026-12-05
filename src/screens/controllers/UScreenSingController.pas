@@ -295,6 +295,7 @@ const
 implementation
 
 uses
+  UVocalSeparator,
   UCommandLine,
   UContinuousPlayback,
   UDatabase,
@@ -336,20 +337,28 @@ const
 // method for input parsing. if false is returned, getnextwindow
 // should be checked to know the next window to load;
 
-// opens the song's music with its instrumental track if it has one,
-// otherwise with the live vocal filter (set by the vocals volume). The tempo
-// parameters are those of AudioPlayback.Open (Party speed rounds).
+// opens the song's music with its instrumental track if it has one (see
+// TSong.InstrumentalFile), otherwise with the live vocal filter (set by the
+// vocals volume). The tempo parameters are those of AudioPlayback.Open (Party
+// speed rounds).
 procedure OpenSongAudio(Song: TSong; AllowTempo: boolean = false; TempoFirst: real = 0;
   TempoLast: real = 0);
+var
+  Instrumental: IPath;
 begin
-  if (not Assigned(Song.Karaoke)) or (Song.Karaoke = PATH_NONE) then
+  Instrumental := Song.InstrumentalFile;
+  if (Instrumental = PATH_NONE) then
   begin
     AudioPlayback.Open(Song.Path.Append(Song.Audio), nil, nil, nil, AllowTempo, TempoFirst, TempoLast);
     AudioPlayback.EnableVocalFilter;
   end
   else
-    AudioPlayback.Open(Song.Path.Append(Song.Audio), Song.Path.Append(Song.Karaoke), nil, nil,
+  begin
+    AudioPlayback.Open(Song.Path.Append(Song.Audio), Instrumental, nil, nil,
       AllowTempo, TempoFirst, TempoLast);
+    // recently sung instrumentals are kept by the size limit
+    TouchInstrumental(Instrumental);
+  end;
 end;
 
 function TScreenSingController.ParseInput(PressedKey: Cardinal; CharCode: UCS4Char;
