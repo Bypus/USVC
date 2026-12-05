@@ -289,6 +289,19 @@ const
 // method for input parsing. if false is returned, getnextwindow
 // should be checked to know the next window to load;
 
+// opens the song's music with its instrumental track if it has one,
+// otherwise with the live vocal filter (set by the vocals volume)
+procedure OpenSongAudio(Song: TSong);
+begin
+  if (not Assigned(Song.Karaoke)) or (Song.Karaoke = PATH_NONE) then
+  begin
+    AudioPlayback.Open(Song.Path.Append(Song.Audio), nil);
+    AudioPlayback.EnableVocalFilter;
+  end
+  else
+    AudioPlayback.Open(Song.Path.Append(Song.Audio), Song.Path.Append(Song.Karaoke));
+end;
+
 function TScreenSingController.ParseInput(PressedKey: Cardinal; CharCode: UCS4Char;
   PressedDown: boolean; Repeated: boolean = false): boolean;
 var
@@ -1036,10 +1049,7 @@ begin
   PlayMidi := false;
   MidiFadeIn := false;
 
-  if (not Assigned(CurrentSong.Karaoke)) or (CurrentSong.Karaoke = PATH_NONE) then
-    AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Audio), nil)
-  else
-    AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Audio), CurrentSong.Path.Append(CurrentSong.Karaoke));
+  OpenSongAudio(CurrentSong);
 
   if ScreenContinuousPlayback.Session.Active and (AudioPlayback.Length <= 0) then
   begin
@@ -1255,10 +1265,7 @@ begin
   CurrentSong := CatSongs.Song[CatSongs.Selected];
   if (not Assigned(AudioPlayback)) or (AudioPlayback.Length = 0) or (CurrentSong.Path.Append(CurrentSong.Audio).ToNative <> AudioPlayback.GetFileName) then
   begin
-    if (not Assigned(CurrentSong.Karaoke)) or (CurrentSong.Karaoke = PATH_NONE) then
-      AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Audio), nil)
-    else
-      AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Audio), CurrentSong.Path.Append(CurrentSong.Karaoke));
+    OpenSongAudio(CurrentSong);
   end;
 
   AudioEnd := 0;
