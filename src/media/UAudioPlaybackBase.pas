@@ -38,6 +38,7 @@ uses
   UMusic,
   UTime,
   UPath,
+  UVocalFilter,
   Classes,
   SysUtils;
 
@@ -96,6 +97,7 @@ type
       procedure SetVocalsBalance(Balance: single);
       function GetVocalsBalance: single;
       function HasInstrumentalTrack: boolean;
+      procedure EnableVocalFilter;
       function GetOverallVolume: single;
 
       procedure Rewind;
@@ -187,7 +189,12 @@ begin
   end;
 
   if assigned(MusicStream) then
+  begin
     MusicStream.Volume := VocalsVolume;
+    // no instrumental track: the vocals are removed live instead
+    if assigned(MusicStream.VocalFilter) then
+      MusicStream.VocalFilter.Amount := 1 - FVocalsShare;
+  end;
   if assigned(KaraokeMusicStream) then
     KaraokeMusicStream.Volume := InstrumentalVolume;
 end;
@@ -516,6 +523,15 @@ end;
 function TAudioPlaybackBase.HasInstrumentalTrack: boolean;
 begin
   Result := assigned(KaraokeMusicStream);
+end;
+
+procedure TAudioPlaybackBase.EnableVocalFilter;
+begin
+  if (not assigned(MusicStream)) or assigned(KaraokeMusicStream) or
+     assigned(MusicStream.VocalFilter) then
+    Exit;
+  MusicStream.VocalFilter := TVocalFilter.Create;
+  UpdateStreamVolumes;
 end;
 
 function TAudioPlaybackBase.GetOverallVolume: single;
