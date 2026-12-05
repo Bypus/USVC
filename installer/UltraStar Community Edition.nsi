@@ -426,6 +426,26 @@ Section $(name_section1) Section1
 SectionEnd
 
 ;------------------------------------
+; OPTIONAL AI VOCAL REMOVAL
+;------------------------------------
+
+; unchecked by default: downloads Python, PyTorch and Demucs (about 2.5 GB)
+; and uses up to 5 GB of disk for the instrumentals
+Section /o $(name_section_ai) SectionAI
+	SetOutPath "$INSTDIR\resources\vocal-separator"
+	File ..\game\resources\vocal-separator\vocal_separator.py
+	File ..\game\resources\vocal-separator\install_prerequisites.ps1
+	SetOutPath $INSTDIR
+	; installs the prerequisites in a window that shows the progress; a
+	; failure leaves the game installed, with its live vocal filter
+	DetailPrint "$(detail_section_ai)"
+	ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\resources\vocal-separator\install_prerequisites.ps1"' $0
+	StrCmp $0 "0" ai_ok
+	MessageBox MB_OK|MB_ICONINFORMATION "$(fail_section_ai)" /SD IDOK
+ai_ok:
+SectionEnd
+
+;------------------------------------
 ; UNINSTALL (Section 6)
 ;------------------------------------
 
@@ -468,6 +488,7 @@ SectionEnd
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
 
 	!insertmacro MUI_DESCRIPTION_TEXT ${Section1} $(DESC_Section1)
+	!insertmacro MUI_DESCRIPTION_TEXT ${SectionAI} $(DESC_SectionAI)
 	!insertmacro MUI_DESCRIPTION_TEXT ${Section2} $(DESC_Section2)
 	!insertmacro MUI_DESCRIPTION_TEXT ${s2_sub1} $(DESC_Section2_sub1)
 	!insertmacro MUI_DESCRIPTION_TEXT ${s2_sub2} $(DESC_Section2_sub2)
@@ -538,6 +559,18 @@ SectionEnd
 ; ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~ ~+~
 
 ;!addPluginDir "${path_plugins}\"
+
+; warns (once) when the optional AI vocal removal is ticked
+Var AIWarned
+Function .onSelChange
+	SectionGetFlags ${SectionAI} $0
+	IntOp $0 $0 & ${SF_SELECTED}
+	StrCmp $0 ${SF_SELECTED} 0 ai_done
+	StrCmp $AIWarned "1" ai_done
+	StrCpy $AIWarned "1"
+	MessageBox MB_OK|MB_ICONEXCLAMATION $(warn_section_ai)
+ai_done:
+FunctionEnd
 
 Function .onGUIEnd
 	BGImage::Sound /STOP
