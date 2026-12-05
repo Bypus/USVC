@@ -1,0 +1,219 @@
+{* UltraStar Deluxe - Karaoke Game
+ *
+ * UltraStar Deluxe is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation; either version 2
+ * of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; see the file COPYING. If not, write to
+ * the Free Software Foundation, Inc., 51 Franklin Street, Fifth Floor,
+ * Boston, MA 02110-1301, USA.
+ *
+ *}
+
+unit UVocalSeparator;
+
+{
+  Optional AI instrumentals (Options > Sound > AI vocal removal): when a song
+  without an instrumental track is previewed in the song list and the vocals
+  volume is below 100 %, its folder is sent to the Demucs worker
+  (resources/vocal-separator/vocal_separator.py --serve), which makes an
+  instrumental in <user folder>/instrumentals. The next time the song is sung,
+  TSong.InstrumentalFile finds it.
+
+  The worker is started once and keeps the AI model loaded; it handles the
+  most recent request first and keeps the folder under MAX_GB, deleting the
+  instrumentals sung the longest time ago (TouchInstrumental marks a use).
+  If Python or Demucs is missing, it is turned off for the session and the
+  live vocal filter is used.
+}
+
+interface
+
+{$IFDEF FPC}
+  {$MODE Delphi}
+{$ENDIF}
+
+{$I switches.inc}
+
+uses
+  UPath,
+  USong;
+
+// asks for the instrumental of a song (ignored if not needed)
+procedure RequestInstrumental(Song: TSong);
+// checks the worker (call regularly)
+procedure UpdateVocalSeparator;
+// marks an instrumental as just used, for the size limit
+procedure TouchInstrumental(const FileName: IPath);
+
+implementation
+
+uses
+  Classes,
+  SysUtils,
+  Process,
+  UIni,
+  ULog,
+  UPathUtils,
+  UPlatform;
+
+const
+  // exit code of vocal_separator.py when Demucs is not installed
+  EXIT_NO_DEMUCS = 3;
+  // size limit of the instrumentals folder
+  MAX_GB = '5';
+  // the worker is not restarted more often than that
+  MAX_STARTS = 3;
+
+var
+  Worker: TProcess = nil;
+  Sent: TStringList = nil;
+  Starts: integer = 0;
+  Disabled: boolean = false;
+
+function PythonCommand: UTF8String;
+begin
+  {$IFDEF MSWINDOWS}
+  // the py launcher avoids the Microsoft Store "python" alias
+  Result := ExeSearch('py.exe', GetEnvironmentVariable('PATH'));
+  if (Result = '') then
+    Result := ExeSearch('python.exe', GetEnvironmentVariable('PATH'));
+  {$ELSE}
+  Result := ExeSearch('python3', GetEnvironmentVariable('PATH'));
+  {$ENDIF}
+end;
+
+function ScriptPath: IPath;
+begin
+  Result := ResourcesPath.Append('vocal-separator', pdAppend).Append('vocal_separator.py');
+end;
+
+procedure Disable(const Reason: string);
+begin
+  Log.LogInfo(Reason + ', AI vocal removal is off for this session', 'UVocalSeparator');
+  Disabled := true;
+end;
+
+function StartWorker: boolean;
+var
+  Python: UTF8String;
+  I: integer;
+begin
+  Result := false;
+  Python := PythonCommand;
+  if (Python = '') or (not ScriptPath.IsFile) then
+  begin
+    Disable('Python or the vocal separator script was not found');
+    Exit;
+  end;
+  Inc(Starts);
+
+  Worker := TProcess.Create(nil);
+  Worker.Executable := Python;
+  // the py launcher would follow the script's "#!/usr/bin/env python3" line
+  // to the Microsoft Store alias; -3 makes it use the installed Python 3
+  if SameText(ExtractFileName(Python), 'py.exe') then
+    Worker.Parameters.Add('-3');
+  Worker.Parameters.Add(ScriptPath.ToNative);
+  Worker.Parameters.Add('--serve');
+  Worker.Parameters.Add('--max-gb');
+  Worker.Parameters.Add(MAX_GB);
+  Worker.Parameters.Add('--game');
+  // no trailing delimiter: a trailing \ would escape the closing quote on Windows
+  Worker.Parameters.Add(ExcludeTrailingPathDelimiter(Platform.GetGameUserPath.ToNative));
+  // the worker writes its messages to instrumentals/separator.log
+  Worker.Options := [poNoConsole, poUsePipes];
+  // an active virtual environment (game started from a terminal) would hide
+  // the Python that has Demucs installed
+  for I := 1 to GetEnvironmentVariableCount do
+    if (Pos('VIRTUAL_ENV=', UpperCase(GetEnvironmentString(I))) <> 1) then
+      Worker.Environment.Add(GetEnvironmentString(I));
+  try
+    Worker.Execute;
+    Log.LogStatus('AI vocal removal started', 'UVocalSeparator');
+    Result := true;
+  except
+    on E: Exception do
+    begin
+      FreeAndNil(Worker);
+      Disable('Could not start the vocal separator: ' + E.Message);
+    end;
+  end;
+end;
+
+procedure UpdateVocalSeparator;
+begin
+  if (not assigned(Worker)) or Worker.Running then
+    Exit;
+  if (Worker.ExitCode = EXIT_NO_DEMUCS) then
+    Disable('Demucs is not installed (pip install demucs)')
+  else if (Starts >= MAX_STARTS) then
+    Disable('The vocal separator stopped (see instrumentals/separator.log)');
+  FreeAndNil(Worker);
+  // requests the dead worker had not done can be sent again
+  Sent.Clear;
+end;
+
+procedure RequestInstrumental(Song: TSong);
+var
+  Line: UTF8String;
+begin
+  if Disabled or (Ini.AIVocalRemoval = 0) or (not assigned(Song)) or Song.Main then
+    Exit;
+  // the vocals are wanted: nothing to make
+  if (Ini.VocalsVolume >= 100) then
+    Exit;
+  if (Song.InstrumentalFile <> PATH_NONE) then
+    Exit;
+
+  UpdateVocalSeparator;
+  Line := ExcludeTrailingPathDelimiter(Song.Path.ToUTF8);
+  if (Sent.IndexOf(Line) >= 0) then
+    Exit;
+  if (not assigned(Worker)) and ((Disabled) or (not StartWorker)) then
+    Exit;
+  Line := Line + #10;
+  try
+    Worker.Input.WriteBuffer(Line[1], Length(Line));
+    Sent.Add(ExcludeTrailingPathDelimiter(Song.Path.ToUTF8));
+  except
+    on E: Exception do
+      Log.LogWarn('Could not send a song to the vocal separator: ' + E.Message, 'UVocalSeparator');
+  end;
+end;
+
+procedure TouchInstrumental(const FileName: IPath);
+begin
+  // only the instrumentals made here (not the songs' own #INSTRUMENTAL files)
+  if not FileName.IsChildOf(Platform.GetGameUserPath.Append('instrumentals'), false) then
+    Exit;
+  FileSetDate(FileName.ToNative, DateTimeToFileDate(Now));
+end;
+
+initialization
+  Sent := TStringList.Create;
+  Sent.CaseSensitive := false;
+
+finalization
+  // closing its input ends the worker after its current song
+  if assigned(Worker) then
+  begin
+    try
+      Worker.CloseInput;
+    except
+    end;
+    Worker.Free;
+  end;
+  Sent.Free;
+end.
