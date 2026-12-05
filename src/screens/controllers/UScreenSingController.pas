@@ -336,6 +336,22 @@ const
 // method for input parsing. if false is returned, getnextwindow
 // should be checked to know the next window to load;
 
+// opens the song's music with its instrumental track if it has one,
+// otherwise with the live vocal filter (set by the vocals volume). The tempo
+// parameters are those of AudioPlayback.Open (Party speed rounds).
+procedure OpenSongAudio(Song: TSong; AllowTempo: boolean = false; TempoFirst: real = 0;
+  TempoLast: real = 0);
+begin
+  if (not Assigned(Song.Karaoke)) or (Song.Karaoke = PATH_NONE) then
+  begin
+    AudioPlayback.Open(Song.Path.Append(Song.Audio), nil, nil, nil, AllowTempo, TempoFirst, TempoLast);
+    AudioPlayback.EnableVocalFilter;
+  end
+  else
+    AudioPlayback.Open(Song.Path.Append(Song.Audio), Song.Path.Append(Song.Karaoke), nil, nil,
+      AllowTempo, TempoFirst, TempoLast);
+end;
+
 function TScreenSingController.ParseInput(PressedKey: Cardinal; CharCode: UCS4Char;
   PressedDown: boolean; Repeated: boolean = false): boolean;
 var
@@ -1143,7 +1159,6 @@ var
   PlayerIndex: integer;
   BlockReason: UTF8String;
   TempoLast: real;
-  KaraokePath: IPath;
 begin
   BlockReason := Party.RoundBlockReason;
   if BlockReason <> '' then
@@ -1174,14 +1189,10 @@ begin
   PlayMidi := false;
   MidiFadeIn := false;
 
-  KaraokePath := nil;
-  if Assigned(CurrentSong.Karaoke) and (CurrentSong.Karaoke <> PATH_NONE) then
-    KaraokePath := CurrentSong.Path.Append(CurrentSong.Karaoke);
   TempoLast := AudioPlayback.Length;
   if CurrentSong.Finish > 0 then TempoLast := CurrentSong.Finish / 1000;
   if FPartySpeedRound then TempoLast := Party.SpeedChangeWindowEnd(CurrentSong.Start, TempoLast);
-  AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Audio), KaraokePath, nil, nil,
-    FPartySpeedRound and (ScreenSong.Mode in [smPartyClassic, smPartyFree]),
+  OpenSongAudio(CurrentSong, FPartySpeedRound and (ScreenSong.Mode in [smPartyClassic, smPartyFree]),
     Max(fFirstNote, fStartTime), TempoLast);
   LyricsState.Tempo := AudioPlayback.TempoPlan;
 
@@ -1429,10 +1440,7 @@ begin
   CurrentSong := CatSongs.Song[CatSongs.Selected];
   if (not Assigned(AudioPlayback)) or (AudioPlayback.Length = 0) or (CurrentSong.Path.Append(CurrentSong.Audio).ToNative <> AudioPlayback.GetFileName) then
   begin
-    if (not Assigned(CurrentSong.Karaoke)) or (CurrentSong.Karaoke = PATH_NONE) then
-      AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Audio), nil)
-    else
-      AudioPlayback.Open(CurrentSong.Path.Append(CurrentSong.Audio), CurrentSong.Path.Append(CurrentSong.Karaoke));
+    OpenSongAudio(CurrentSong);
   end;
 
   AudioEnd := 0;
