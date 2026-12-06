@@ -202,7 +202,8 @@ SetOutPath "$INSTDIR"
 File /r /x .git /x .gitignore ..\game\languages
 File /r /x .git /x .gitignore ..\game\sounds
 File /r /x .git /x .gitignore ..\game\fonts
-File /r /x .git /x .gitignore ..\game\resources
+; the AI vocal separator is an optional component (SectionAI)
+File /r /x .git /x .gitignore /x vocal-separator ..\game\resources
 File /r /x .git /x .gitignore ..\game\visuals
 SetOutPath "$INSTDIR\runtime"
 File ..\game\runtime\native-licenses.txt
