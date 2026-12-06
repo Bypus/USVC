@@ -206,6 +206,7 @@ type
       AudioOutputBufferSizeIndex: integer;
       VoicePassthrough: integer;
       ReplayGain:     integer;
+      AIVocalRemoval: integer; // optional Demucs instrumentals (UVocalSeparator)
 
       AudioVolume:    integer;
       VocalsVolume:   integer;
@@ -386,6 +387,7 @@ const
   IClickAssist:      array[0..3] of UTF8String  = ('Off', 'On', 'Synth', 'SynthAndClicks');
   ISavePlayback:     array[0..1] of UTF8String  = ('Off', 'On');
   IReplayGain:       array[0..1] of UTF8String  = ('Off', 'On');
+  IAIVocalRemoval:   array[0..1] of UTF8String  = ('Off', 'On');
 
   IThreshold:        array[0..7] of UTF8String  = ('5%', '10%', '15%', '20%', '25%', '30%', '40%', '60%');
   IThresholdVals:    array[0..7] of single      = (0.05, 0.10, 0.15,  0.20,  0.25,  0.30,  0.40,  0.60);
@@ -519,6 +521,7 @@ var
   ISynthToneTranslated: array[0..5] of UTF8String = ('Organ', 'Triangle', 'Piano', 'Sine', 'Square', 'Sawtooth');
   IClickAssistTranslated:      array[0..3] of UTF8String  = ('Off', 'On', 'Synth', 'SynthAndClicks');
   IReplayGainTranslated:       array[0..1] of UTF8String  = ('Off', 'On');
+  IAIVocalRemovalTranslated:   array[0..1] of UTF8String  = ('Off', 'On');
 
   ISavePlaybackTranslated:     array[0..1] of UTF8String  = ('Off', 'On');
 
@@ -948,6 +951,8 @@ begin
 
   IReplayGainTranslated[0]            := ULanguage.Language.Translate('OPTION_VALUE_OFF');
   IReplayGainTranslated[1]            := ULanguage.Language.Translate('OPTION_VALUE_ON');
+  IAIVocalRemovalTranslated[0]        := ULanguage.Language.Translate('OPTION_VALUE_OFF');
+  IAIVocalRemovalTranslated[1]        := ULanguage.Language.Translate('OPTION_VALUE_ON');
 
   ISavePlaybackTranslated[0]          := ULanguage.Language.Translate('OPTION_VALUE_OFF');
   ISavePlaybackTranslated[1]          := ULanguage.Language.Translate('OPTION_VALUE_ON');
@@ -2003,6 +2008,9 @@ begin
   // ReplayGain
   ReplayGain := ReadArrayIndex(IReplayGain, IniFile, 'Sound', 'ReplayGain', 0);
 
+  // AI vocal removal (off by default: needs Python and Demucs)
+  AIVocalRemoval := ReadArrayIndex(IAIVocalRemoval, IniFile, 'Sound', 'AIVocalRemoval', 0);
+
   EndedSongAction := ReadArrayIndex(IEndedSongAction, IniFile, 'Sound', 'EndedSongAction', 0);
 
   //Preview Fading
@@ -2253,6 +2261,9 @@ begin
 
     // ReplayGain
     IniFile.WriteString('Sound', 'ReplayGain', IReplayGain[ReplayGain]);
+
+    // AI vocal removal
+    IniFile.WriteString('Sound', 'AIVocalRemoval', IAIVocalRemoval[AIVocalRemoval]);
 
     // AudioOutputBufferSize
     IniFile.WriteString('Sound', 'AudioOutputBufferSize', IAudioOutputBufferSize[AudioOutputBufferSizeIndex]);
