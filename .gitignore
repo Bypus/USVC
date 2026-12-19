@@ -91,3 +91,5 @@ __pycache__/
 /game/themes/*
 !/game/themes/Modern.ini
 !/game/themes/Modern/
+# instrumentals made by the optional AI vocal removal
+/game/instrumentals/
