@@ -36,6 +36,8 @@ unit UVocalSeparator;
   The worker is started once and keeps the AI model loaded; it handles the
   most recent request first and keeps the folder under MAX_GB, deleting the
   instrumentals sung the longest time ago (TouchInstrumental marks a use).
+  The worker sends its progress on its standard output, which the song list
+  shows as a thin line (VocalSeparatorProgress).
   If Python or Demucs is missing, it is turned off for the session and the
   live vocal filter is used.
 }
@@ -54,8 +56,17 @@ uses
 
 // asks for the instrumental of a song (ignored if not needed)
 procedure RequestInstrumental(Song: TSong);
-// checks the worker (call regularly)
+type
+  // the progress line of the song list, animated by UpdateVocalSeparator
+  TVocalSeparatorProgress = record
+    Alpha:   real;     // 0: nothing to show
+    Done:    real;     // part of the current song that is done, 0 to 1
+    Loading: boolean;  // the AI model is being loaded (or downloaded)
+  end;
+
+// checks the worker and reads its progress (call once per frame)
 procedure UpdateVocalSeparator;
+function VocalSeparatorProgress: TVocalSeparatorProgress;
 // marks an instrumental as just used, for the size limit
 procedure TouchInstrumental(const FileName: IPath);
 
@@ -63,8 +74,10 @@ implementation
 
 uses
   Classes,
+  Math,
   SysUtils,
   Process,
+  sdl2,
   UIni,
   ULog,
   UPathUtils,
@@ -77,12 +90,19 @@ const
   MAX_GB = '5';
   // the worker is not restarted more often than that
   MAX_STARTS = 3;
+  // progress bytes of vocal_separator.py, besides 0 to 100 (%)
+  PROGRESS_IDLE = 101;
+  PROGRESS_LOADING = 102;
 
 var
   Worker: TProcess = nil;
   Sent: TStringList = nil;
   Starts: integer = 0;
   Disabled: boolean = false;
+  Progress: TVocalSeparatorProgress = (Alpha: 0; Done: 0; Loading: false);
+  ProgressTarget: real = 0;
+  ProgressActive: boolean = false;
+  ProgressTick: cardinal = 0;
 
 function PythonCommand: UTF8String;
 begin
@@ -160,10 +180,71 @@ begin
   end;
 end;
 
+// reads what the worker has sent, without waiting for more
+procedure ReadProgress;
+var
+  Buffer: array[0..63] of byte;
+  Count, I: integer;
+begin
+  while (Worker.Output.NumBytesAvailable > 0) do
+  begin
+    Count := Worker.Output.Read(Buffer, Min(SizeOf(Buffer), Worker.Output.NumBytesAvailable));
+    if (Count <= 0) then
+      Exit;
+    for I := 0 to Count - 1 do
+      case Buffer[I] of
+        0..100:
+        begin
+          ProgressTarget := Buffer[I] / 100;
+          // next song
+          if (ProgressTarget < Progress.Done) then
+            Progress.Done := ProgressTarget;
+          Progress.Loading := false;
+          ProgressActive := true;
+        end;
+        PROGRESS_LOADING:
+        begin
+          ProgressTarget := 0;
+          Progress.Done := 0;
+          Progress.Loading := true;
+          ProgressActive := true;
+        end;
+        PROGRESS_IDLE:
+          ProgressActive := false;
+      end;
+  end;
+end;
+
+// the worker sends a few steps per second at most: glide between them
+procedure AnimateProgress;
+var
+  Tick: cardinal;
+  Elapsed: real;
+begin
+  Tick := SDL_GetTicks;
+  Elapsed := Min(Tick - ProgressTick, 100) / 1000;
+  ProgressTick := Tick;
+  Progress.Done := Progress.Done + (ProgressTarget - Progress.Done) * Min(1, Elapsed * 5);
+  if ProgressActive then
+    Progress.Alpha := Min(1, Progress.Alpha + Elapsed * 3)
+  else
+    // slower, so that the full line is seen
+    Progress.Alpha := Max(0, Progress.Alpha - Elapsed);
+end;
+
+function VocalSeparatorProgress: TVocalSeparatorProgress;
+begin
+  Result := Progress;
+end;
+
 procedure UpdateVocalSeparator;
 begin
+  if assigned(Worker) then
+    ReadProgress;
+  AnimateProgress;
   if (not assigned(Worker)) or Worker.Running then
     Exit;
+  ProgressActive := false;
   if (Worker.ExitCode = EXIT_NO_DEMUCS) then
     Disable('Demucs is not installed (pip install demucs)')
   else if (Starts >= MAX_STARTS) then

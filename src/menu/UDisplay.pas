@@ -186,6 +186,7 @@ uses UDuplicateSongUI, UMenuBackground,
   UGraphic,
   UIni,
   UImage,
+  UVocalSeparator,
   ULog,
   UMain,
   URemoteOverlay,
@@ -481,6 +482,8 @@ var
   Progress: real;
 begin
   Result := true;
+  // on every screen: the worker also works while a song is sung
+  UpdateVocalSeparator;
   if CheckOK then
   begin
     if Assigned(NextScreenWithCheck) then

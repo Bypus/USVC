@@ -371,9 +371,10 @@ def _fade_window(size, fade):
     return window
 
 
-def separate_vocals(model, mix, batch_size=2):
+def separate_vocals(model, mix, batch_size=1, progress=None):
     """mix: (2, samples) float tensor at 44.1 kHz -> vocals, same shape (float32).
-    Overlapping 8 s chunks with linear fades, as upstream demix."""
+    Overlapping 8 s chunks with linear fades, as upstream demix.
+    progress is called with the fraction done (0 to 1) after each batch."""
     device = next(model.parameters()).device
     mix = mix.to(device, torch.float32)
     chunk, step = CHUNK_SIZE, CHUNK_SIZE // NUM_OVERLAP
@@ -408,6 +409,11 @@ def separate_vocals(model, mix, batch_size=2):
                     w[-fade:] = 1
                 result[:, start:start + seg] += out[j, :, :seg] * w[:seg]
                 counter[start:start + seg] += w[:seg]
+            if progress:
+                if device.type == "cuda":
+                    # the GPU works in the background: wait for this batch
+                    torch.cuda.synchronize(device)
+                progress(min(1.0, (b + batch_size) / len(starts)))
 
     vocals = (result / counter).nan_to_num_(0.0)
     if padded:

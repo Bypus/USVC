@@ -38,6 +38,10 @@ EXIT_NO_DEMUCS = 3  # known by the game (UVocalSeparator)
 ROFORMER = "roformer"
 FALLBACK = "htdemucs"
 MODELS_FILE = "models.json"  # instrumental (relative path) -> model that made it
+# sent to the game (UVocalSeparator), besides 0 to 100 (% of the current song)
+PROGRESS_IDLE = 101
+PROGRESS_LOADING = 102
+SEPARATION_SHARE = 0.88  # the rest of a song's time is the MP3 encoding
 
 
 def decode(raw):
@@ -92,10 +96,32 @@ def output_path(out_root, root, audio_name):
     return out_root / os.path.basename(root) / (os.path.splitext(audio_name)[0] + SUFFIX)
 
 
+class Progress:
+    """Tells the game how far the work is, with one byte per change: the pipe
+    then holds the changes of many songs, should the game not read it."""
+
+    def __init__(self, fd=None):
+        self.fd = fd
+        self.last = None
+
+    def send(self, value):
+        if self.fd is None or value == self.last:
+            return
+        self.last = value
+        try:
+            os.write(self.fd, bytes([value]))
+        except OSError:  # the game has closed
+            self.fd = None
+
+    def song(self, fraction):
+        self.send(int(100 * min(max(fraction, 0), 1)))
+
+
 class Separator:
     """The AI model, loaded on first use."""
 
-    def __init__(self, model, device):
+    def __init__(self, model, device, progress=None):
+        self.progress = progress or Progress()
         # the Demucs models are cached after their first download: don't ask
         # the Hugging Face Hub for updates on every start (slow without an account)
         os.environ["HF_HUB_OFFLINE"] = "1"
@@ -119,6 +145,7 @@ class Separator:
     def load(self):
         if self.net is not None:
             return
+        self.progress.send(PROGRESS_LOADING)
         if self.model == ROFORMER:
             try:
                 import roformer
@@ -136,8 +163,17 @@ class Separator:
             # not downloaded yet: allow the download once
             os.environ.pop("HF_HUB_OFFLINE", None)
             self.net = demucs.api.Separator(model=self.model, device=self.device, progress=False)
+        self.net.update_parameter(callback=self.demucs_progress)
         self.samplerate = self.net.samplerate
         print(f"Demucs model {self.model} loaded on {self.device}", flush=True)
+
+    def separation_progress(self, fraction):
+        self.progress.song(SEPARATION_SHARE * fraction)
+
+    def demucs_progress(self, info):
+        if info["state"] == "start" and info["audio_length"]:
+            done = info["segment_offset"] / info["audio_length"]
+            self.separation_progress((info["model_idx_in_bag"] + done) / info["models"])
 
     def load_audio(self, path):
         """Stereo float tensor at the model's sample rate, read as Demucs does."""
@@ -152,16 +188,19 @@ class Separator:
 
     def separate(self, audio_path, out_path):
         self.load()
+        self.progress.song(0)
         wav = self.load_audio(audio_path)
         # keeping the whole song on the GPU is about 1/3 faster
         if self.device.startswith("cuda"):
             wav = wav.to(self.device)
         if self.model == ROFORMER:
             import roformer
-            instrumental = wav - roformer.separate_vocals(self.net, wav)
+            instrumental = wav - roformer.separate_vocals(
+                self.net, wav, progress=self.separation_progress)
         else:
             _, stems = self.net.separate_tensor(wav)
             instrumental = sum(w for name, w in stems.items() if name != "vocals")
+        self.separation_progress(1)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         # the game must never see a half-written file
         part = out_path.with_name(out_path.name + ".part.mp3")
@@ -244,12 +283,14 @@ def process(sep, models, out_root, folder, max_bytes):
                 continue
             print(f"separating {os.path.basename(root)}", flush=True)
             sep.separate(audio, out)
+            sep.progress.song(1)
             models.set(out, sep.model)
             enforce_limit(out_root, max_bytes, out)
             done += 1
         except Exception as e:  # keep serving the next songs
             print(f"  failed: {e}", flush=True)
             failed += 1
+    sep.progress.send(PROGRESS_IDLE)
     return done, failed
 
 
@@ -294,9 +335,11 @@ def serve(args, out_root, max_bytes):
     import threading
 
     # started without a console: everything, including the messages of the
-    # libraries, goes to a log file (the game never reads the pipes)
+    # libraries, goes to a log file; the game only reads the progress, on what
+    # was the standard output
     out_root.mkdir(parents=True, exist_ok=True)
     log = open(out_root / "separator.log", "w", encoding="utf-8", buffering=1)
+    progress = Progress(os.dup(1))
     os.dup2(log.fileno(), 1)
     os.dup2(log.fileno(), 2)
     sys.stdout = sys.stderr = log
@@ -321,7 +364,7 @@ def serve(args, out_root, max_bytes):
             cond.notify()
 
     # PyTorch is imported here, the model is loaded by the first song that needs it
-    sep = Separator(args.model, args.device)
+    sep = Separator(args.model, args.device, progress)
     models = Models(out_root)
     threading.Thread(target=read_requests, daemon=True).start()
     while True:
