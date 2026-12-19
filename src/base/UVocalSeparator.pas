@@ -26,10 +26,12 @@ unit UVocalSeparator;
 {
   Optional AI instrumentals (Options > Sound > AI vocal removal): when a song
   without an instrumental track is previewed in the song list and the vocals
-  volume is below 100 %, its folder is sent to the Demucs worker
+  volume is below 100 %, its folder is sent to the AI worker
   (resources/vocal-separator/vocal_separator.py --serve), which makes an
-  instrumental in <user folder>/instrumentals. The next time the song is sung,
-  TSong.InstrumentalFile finds it.
+  instrumental in <user folder>/instrumentals with the Mel-Band RoFormer (NVIDIA
+  GPU) or Demucs. The next time the song is sung, TSong.InstrumentalFile finds
+  it. The songs whose instrumental was made here are sent too: the worker makes
+  again the Demucs ones once the RoFormer is available.
 
   The worker is started once and keeps the AI model loaded; it handles the
   most recent request first and keeps the folder under MAX_GB, deleting the
@@ -97,6 +99,12 @@ end;
 function ScriptPath: IPath;
 begin
   Result := ResourcesPath.Append('vocal-separator', pdAppend).Append('vocal_separator.py');
+end;
+
+// an instrumental made by the worker, not a song's own #INSTRUMENTAL file
+function IsGenerated(const FileName: IPath): boolean;
+begin
+  Result := FileName.IsChildOf(Platform.GetGameUserPath.Append('instrumentals'), false);
 end;
 
 procedure Disable(const Reason: string);
@@ -168,13 +176,17 @@ end;
 procedure RequestInstrumental(Song: TSong);
 var
   Line: UTF8String;
+  Instrumental: IPath;
 begin
   if Disabled or (Ini.AIVocalRemoval = 0) or (not assigned(Song)) or Song.Main then
     Exit;
   // the vocals are wanted: nothing to make
   if (Ini.VocalsVolume >= 100) then
     Exit;
-  if (Song.InstrumentalFile <> PATH_NONE) then
+  // the worker knows which model made a generated instrumental, and skips it
+  // if it is already the best one
+  Instrumental := Song.InstrumentalFile;
+  if (Instrumental <> PATH_NONE) and (not IsGenerated(Instrumental)) then
     Exit;
 
   UpdateVocalSeparator;
@@ -196,7 +208,7 @@ end;
 procedure TouchInstrumental(const FileName: IPath);
 begin
   // only the instrumentals made here (not the songs' own #INSTRUMENTAL files)
-  if not FileName.IsChildOf(Platform.GetGameUserPath.Append('instrumentals'), false) then
+  if not IsGenerated(FileName) then
     Exit;
   FileSetDate(FileName.ToNative, DateTimeToFileDate(Now));
 end;

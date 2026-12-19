@@ -429,11 +429,13 @@ SectionEnd
 ; OPTIONAL AI VOCAL REMOVAL
 ;------------------------------------
 
-; unchecked by default: downloads Python, PyTorch and Demucs (about 2.5 GB)
-; and uses up to 5 GB of disk for the instrumentals
+; unchecked by default: downloads Python, PyTorch and Demucs (about 2.5 GB,
+; plus the 900 MB RoFormer model on first use with a NVIDIA card) and uses up
+; to 5 GB of disk for the instrumentals
 Section /o $(name_section_ai) SectionAI
 	SetOutPath "$INSTDIR\resources\vocal-separator"
 	File ..\game\resources\vocal-separator\vocal_separator.py
+	File ..\game\resources\vocal-separator\roformer.py
 	File ..\game\resources\vocal-separator\install_prerequisites.ps1
 	SetOutPath $INSTDIR
 	; installs the prerequisites in a window that shows the progress; a
