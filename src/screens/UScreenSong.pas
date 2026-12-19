@@ -378,6 +378,7 @@ implementation
 
 
 uses
+  UVocalSeparator,
   {$IFDEF MSWINDOWS}
   Windows,
   {$ELSE}
@@ -3784,9 +3785,30 @@ begin
   ResetFont;
 end;
 
+// thin line at the top of the screen while the AI vocal removal is working:
+// the part of the current song that is done, or a slow pulse while the model
+// is loaded. Neutral and outside the layout, so that it suits every theme.
+procedure DrawVocalSeparatorLine;
+const
+  LINE_HEIGHT = 2;
+var
+  Progress: TVocalSeparatorProgress;
+begin
+  Progress := VocalSeparatorProgress;
+  if (Progress.Alpha <= 0) then
+    Exit;
+  Renderer.DrawQuad(0, 0, 1, RenderW, LINE_HEIGHT, 1, 1, 1, 0.15 * Progress.Alpha);
+  if Progress.Loading then
+    Renderer.DrawQuad(0, 0, 1, RenderW, LINE_HEIGHT, 1, 1, 1,
+      (0.2 + 0.2 * Sin(SDL_GetTicks / 400)) * Progress.Alpha)
+  else if (Progress.Done > 0) then
+    Renderer.DrawQuad(0, 0, 1, RenderW * Progress.Done, LINE_HEIGHT, 1, 1, 1, 0.75 * Progress.Alpha);
+end;
+
 procedure TScreenSong.DrawExtensions;
 begin
   DrawSearchField;
+  DrawVocalSeparatorLine;
   //Draw Song Menu
   if (ScreenSongMenu.Visible) then
   begin
@@ -4832,6 +4854,8 @@ begin
   if AudioPlayback.Open(Song.Path.Append(Song.Audio), nil, Media, DiskSnapshot) then
   begin
     PreviewOpened := Interaction;
+    // make its AI instrumental in the background, ready when it is sung
+    RequestInstrumental(Song);
     PreviewEndReloaded := false;
 
     Song.GetPreviewRange(AudioPlayback.Length, PreviewPos, PreviewEnd);
