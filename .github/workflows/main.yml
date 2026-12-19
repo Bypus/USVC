@@ -2,7 +2,7 @@ name: Build
 run-name: "${{ github.event_name == 'pull_request' && format('PR #{0} @ {1} -> {2}', github.event.number, github.sha, github.base_ref) || format('Build {0}', github.sha) }}"
 on:
   push:
-    branches: [main]
+    branches: [main, usce/perso]
     paths:
       # ci-build-paths:start
       - "src/**"
